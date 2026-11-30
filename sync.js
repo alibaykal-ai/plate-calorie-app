@@ -106,8 +106,10 @@ export async function restore({ quiet = false } = {}) {
     const { id, ...rest } = m;
     await addMeal(rest); added++;
   }
-  if (data.target && !localStorage.getItem("plate.target")) localStorage.setItem("plate.target", String(data.target));
-  if (data.apiKey && !localStorage.getItem("plate.apiKey")) localStorage.setItem("plate.apiKey", data.apiKey);
+  let settings = false;
+  if (data.target && !localStorage.getItem("plate.target")) { localStorage.setItem("plate.target", String(data.target)); settings = true; }
+  if (data.apiKey && !localStorage.getItem("plate.apiKey")) { localStorage.setItem("plate.apiKey", data.apiKey); settings = true; }
+  if (added || settings) window.dispatchEvent(new Event("plate:restored"));
   return added;
 }
 
@@ -147,8 +149,7 @@ $("backupNowBtn").onclick = async () => {
   localStorage.setItem(INCLUDE_KEY, $("backupKeyChk").checked ? "1" : "0");
   if (!getToken()) { setSyncStatus("Paste your GitHub token first.", true); return; }
   try {
-    const n = await restore({ quiet: true });
-    if (n) window.dispatchEvent(new Event("plate:restored"));
+    await restore({ quiet: true });
     await backupNow();
   } catch (err) { setSyncStatus(err.message, true); }
 };
@@ -156,8 +157,7 @@ $("backupNowBtn").onclick = async () => {
 // When a token is first added: bring in anything already in the repo, then back up.
 async function firstConnect() {
   try {
-    const n = await restore({ quiet: true });
-    if (n) window.dispatchEvent(new Event("plate:restored"));
+    await restore({ quiet: true });
   } catch (err) { setSyncStatus(err.message, true); return; }
   backupNow();
 }
@@ -169,8 +169,7 @@ window.addEventListener("plate:changed", scheduleBackup);
   if (!getToken()) return;
   try {
     if ((await allMeals()).length === 0) {
-      const n = await restore({ quiet: true });
-      if (n) window.dispatchEvent(new Event("plate:restored"));
+      await restore({ quiet: true });
     }
   } catch { /* offline or token problem: shown in Settings on the next backup */ }
 })();

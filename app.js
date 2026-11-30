@@ -5,7 +5,7 @@ import { addMeal, deleteMeal, mealsForDay } from "./store.js";
 import "./history.js";
 import "./sync.js";
 
-export const APP_VERSION = "2.1";
+export const APP_VERSION = "2.2";
 const VERSION_DATE = "30 Nov 2026";
 const MODEL = "claude-opus-5-5";
 const KEY_STORAGE = "plate.apiKey";
@@ -497,7 +497,7 @@ localStorage.setItem("plate.version", APP_VERSION);
 // Ask the phone to keep this app's storage even when space is low.
 navigator.storage?.persist?.();
 
-window.addEventListener("plate:restored", () => { renderHome(); toast("Meals restored from your backup"); });
+window.addEventListener("plate:restored", () => { renderHome(); toast("Restored from your backup"); });
 
 function toast(msg) {
   const t = document.createElement("div");

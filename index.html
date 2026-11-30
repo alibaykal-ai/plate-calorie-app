@@ -161,9 +161,13 @@
       <div class="tile"><div class="tile-label" id="targetLabel">Days on target</div><div class="tile-value" id="onTargetVal">–</div><div class="tile-sub" id="onTargetSub"></div></div>
     </div>
     <figure class="chart">
-      <figcaption id="chartTitle">Calories per day</figcaption>
-      <div class="legend" id="chartLegend"></div>
+      <div class="chart-head">
+        <figcaption id="chartTitle">Calorie intake</figcaption>
+        <span class="chart-goal" id="chartGoal"></span>
+      </div>
+      <div class="chart-big"><strong id="chartAvg">–</strong> kcal <span class="muted" id="chartAvgLabel"></span></div>
       <div id="chart"></div>
+      <div class="legend" id="chartLegend"></div>
       <div id="tip" class="tip" hidden></div>
     </figure>
     <div class="tiles">
@@ -207,6 +211,7 @@
         <button value="cancel" class="secondary">Cancel</button>
         <button id="saveKeyBtn" value="save" class="primary">Save</button>
       </div>
+      <p class="version" id="versionLabel"></p>
     </form>
   </dialog>
 

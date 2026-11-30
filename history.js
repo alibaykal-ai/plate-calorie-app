@@ -99,6 +99,7 @@ function buildSeries(days, today) {
         label: m.toLocaleDateString([], { month: "narrow" }),
         long: m.toLocaleDateString([], { month: "long", year: "numeric" }),
         value: mean(inMonth.map((d) => d.calories)),
+        ...macroKcal(inMonth),
         n: inMonth.length,
       });
     }
@@ -109,17 +110,23 @@ function buildSeries(days, today) {
   for (let i = n - 1; i >= 0; i--) {
     const d = addDays(today, -i);
     const day = days.get(dayKey(d));
-    // 7-day rolling average over the days that have entries.
-    const window = [];
-    for (let j = 0; j < 7; j++) { const w = days.get(dayKey(addDays(d, -j))); if (w) window.push(w.calories); }
     pts.push({
-      label: range === "week" ? d.toLocaleDateString([], { weekday: "narrow" }) : (d.getDate() % 5 === 1 ? String(d.getDate()) : ""),
+      label: range === "week" ? d.toLocaleDateString([], { day: "numeric", month: "numeric" }) : (d.getDate() % 5 === 1 ? String(d.getDate()) : ""),
       long: d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" }),
       value: day ? day.calories : null,
-      avg: mean(window),
+      ...macroKcal(day ? [day] : []),
     });
   }
   return pts;
+}
+
+// Split calories into carbs / protein / fat (4 / 4 / 9 kcal per gram), scaled to the logged total.
+function macroKcal(list) {
+  if (!list.length) return { carbs: 0, protein: 0, fat: 0, carbs_g: 0, protein_g: 0, fat_g: 0 };
+  const g = (k) => mean(list.map((d) => d[k]));
+  const c = g("carbs_g") * 4, p = g("protein_g") * 4, f = g("fat_g") * 9, total = g("calories");
+  const sum = c + p + f, k = sum > 0 ? total / sum : 0;
+  return { carbs: c * k, protein: p * k, fat: f * k, carbs_g: g("carbs_g"), protein_g: g("protein_g"), fat_g: g("fat_g") };
 }
 
 function periodDays(days, today, offset) {
@@ -166,21 +173,28 @@ export async function render() {
   $("avgF").textContent = cur.length ? `${round(mean(cur.map((d) => d.fat_g)))} g` : "–";
 
   const pts = buildSeries(days, today);
-  $("chartTitle").textContent = range === "year" ? "Average calories per day, by month" : "Calories per day";
+  $("chartTitle").textContent = "Calorie intake";
+  $("chartGoal").textContent = target ? `Goal ${fmt(target)} kcal` : "";
+  $("chartAvg").textContent = avg == null ? "–" : fmt(avg);
+  $("chartAvgLabel").textContent = range === "week" ? "avg · last 7 days" : range === "month" ? "avg · last 30 days" : "avg · last 12 months";
   drawChart(pts, target);
   renderDays(cur);
 }
 
+const MACROS = [ // bottom → top
+  { key: "fat", label: "Fat" },
+  { key: "protein", label: "Protein" },
+  { key: "carbs", label: "Carbs" },
+];
+
 function drawChart(pts, target) {
-  const showAvg = range !== "year";
-  const legend = [`<span><i class="sw-bar"></i>${range === "year" ? "Monthly average" : "Daily total"}</span>`];
-  if (showAvg) legend.push('<span><i class="sw-avg"></i>7-day average</span>');
-  if (target) legend.push('<span><i class="sw-target"></i>Target</span>');
+  const legend = [...MACROS].reverse().map((m) => `<span><i class="sw sw-${m.key}"></i>${m.label}</span>`);
+  if (target) legend.push('<span><i class="sw-target"></i>Goal</span>');
   $("chartLegend").innerHTML = legend.join("");
 
-  const W = 340, H = 190, L = 34, R = 6, T = 8, B = 20;
+  const W = 340, H = 200, L = 34, R = 6, T = 8, B = 22;
   const pw = W - L - R, ph = H - T - B;
-  const values = pts.flatMap((p) => [p.value, p.avg]).filter((v) => v != null);
+  const values = pts.map((p) => p.value).filter((v) => v != null);
   if (!values.length) {
     $("chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}"><text class="empty" x="${W / 2}" y="${H / 2}" text-anchor="middle">Log a meal to see your trend</text></svg>`;
     return;
@@ -188,30 +202,34 @@ function drawChart(pts, target) {
   const { top, step } = niceScale(Math.max(...values, target || 0) * 1.05);
   const y = (v) => T + ph - (v / top) * ph;
   const slot = pw / pts.length;
-  const bw = Math.max(3, Math.min(28, slot - 2)); // 2px gap between bars
+  const bw = Math.max(4, Math.min(30, slot * 0.62));
   const x = (i) => L + slot * i + slot / 2;
+  const GAP = pts.length > 12 ? 1 : 2; // surface gap between stacked segments
 
-  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${$("chartTitle").textContent}">`;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Calories per ${range === "year" ? "month" : "day"} split by carbs, protein and fat">`;
   for (let v = 0; v <= top; v += step) {
     const yy = y(v);
     s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}"/>`;
     s += `<text class="axis" x="${L - 5}" y="${yy + 3}" text-anchor="end">${v >= 1000 ? (v / 1000).toFixed(v % 1000 ? 1 : 0) + "k" : round(v)}</text>`;
   }
   pts.forEach((p, i) => {
-    if (p.label) s += `<text class="axis" x="${x(i)}" y="${H - 5}" text-anchor="middle">${p.label}</text>`;
+    if (p.label) s += `<text class="axis" x="${x(i)}" y="${H - 6}" text-anchor="middle">${p.label}</text>`;
     if (p.value == null) return;
-    const h = Math.max(1, T + ph - y(p.value));
-    s += `<path class="bar" d="${barPath(x(i) - bw / 2, T + ph - h, bw, h, Math.min(4, bw / 2))}"/>`;
+    const x0 = x(i) - bw / 2;
+    const segs = MACROS.map((m) => ({ ...m, v: p[m.key] })).filter((m) => m.v > 0);
+    if (!segs.length) segs.push({ key: "fat", v: p.value }); // no macro data: one plain bar
+    let base = 0;
+    segs.forEach((m, j) => {
+      const y1 = y(base), y2 = y(base + m.v);
+      const h = Math.max(1, y1 - y2 - (j < segs.length - 1 ? GAP : 0));
+      const topSeg = j === segs.length - 1;
+      s += topSeg
+        ? `<path class="seg seg-${m.key}" d="${barPath(x0, y1 - h, bw, h, Math.min(4, bw / 2))}"/>`
+        : `<rect class="seg seg-${m.key}" x="${x0}" y="${y1 - h}" width="${bw}" height="${h}"/>`;
+      base += m.v;
+    });
   });
   if (target) s += `<line class="target" x1="${L}" x2="${W - R}" y1="${y(target)}" y2="${y(target)}"/>`;
-  if (showAvg) {
-    const line = pts.map((p, i) => (p.avg == null ? null : `${x(i)},${y(p.avg)}`));
-    // Break the line where there is no data.
-    const segs = []; let cur = [];
-    for (const pt of line) { if (pt) cur.push(pt); else if (cur.length) { segs.push(cur); cur = []; } }
-    if (cur.length) segs.push(cur);
-    for (const seg of segs) s += seg.length > 1 ? `<polyline class="avg" points="${seg.join(" ")}"/>` : "";
-  }
   pts.forEach((p, i) => { s += `<rect class="hit" data-i="${i}" x="${L + slot * i}" y="${T}" width="${slot}" height="${ph}"/>`; });
   s += "</svg>";
   $("chart").innerHTML = s;
@@ -220,25 +238,29 @@ function drawChart(pts, target) {
   const svg = $("chart").querySelector("svg");
   const show = (ev) => {
     const r = ev.target.closest(".hit"); if (!r) return;
-    const p = pts[Number(r.dataset.i)];
-    const lines = [p.long, p.value == null ? "nothing logged" : `${fmt(p.value)} kcal${range === "year" ? `/day · ${p.n} day${p.n === 1 ? "" : "s"}` : ""}`];
-    if (showAvg && p.avg != null) lines.push(`7-day avg ${fmt(p.avg)}`);
+    const i = Number(r.dataset.i), p = pts[i];
+    const lines = [`<strong>${p.long}</strong>`];
+    if (p.value == null) lines.push("nothing logged");
+    else {
+      lines.push(`${fmt(p.value)} kcal${range === "year" ? `/day avg · ${p.n} day${p.n === 1 ? "" : "s"}` : ""}`);
+      if (p.carbs_g || p.protein_g || p.fat_g) lines.push(`Carbs ${round(p.carbs_g)} g`, `Protein ${round(p.protein_g)} g`, `Fat ${round(p.fat_g)} g`);
+    }
     tip.innerHTML = lines.join("<br>");
     const box = svg.getBoundingClientRect(), fig = $("chart").parentElement.getBoundingClientRect();
     const scale = box.width / W;
-    const vy = p.value != null ? y(Math.max(p.value, p.avg || 0)) : T + ph / 2;
-    tip.style.left = `${box.left - fig.left + x(Number(r.dataset.i)) * scale}px`;
+    const vy = p.value != null ? y(p.value) : T + ph / 2;
+    const left = Math.min(Math.max(box.left - fig.left + x(i) * scale, 110), fig.width - 110);
+    tip.style.left = `${left}px`;
     tip.style.top = `${box.top - fig.top + vy * scale - 6}px`;
     tip.hidden = false;
-    svg.querySelectorAll(".bar").forEach((b) => b.classList.add("dim"));
+    svg.querySelectorAll(".hit").forEach((h) => h.classList.toggle("on", h === r));
   };
-  const hide = () => { tip.hidden = true; svg.querySelectorAll(".bar").forEach((b) => b.classList.remove("dim")); };
+  const hide = () => { tip.hidden = true; svg.querySelectorAll(".hit").forEach((h) => h.classList.remove("on")); };
   svg.addEventListener("pointerover", show);
   svg.addEventListener("pointerdown", show);
   svg.addEventListener("pointerleave", hide);
 }
 
-// Round tick steps (250, 500, 1000…) with at most 5 gridlines.
 function niceScale(v) {
   const step = [100, 250, 500, 1000, 2000, 5000].find((s) => v / s <= 4) || 10000;
   return { step, top: Math.max(step, Math.ceil(v / step) * step) };

@@ -214,3 +214,26 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
 .add-status { font-size: 14px; color: var(--muted); margin: 0 0 6px; white-space: pre-line; }
 .add-status:empty { display: none; }
 .add-status.bad { color: var(--danger); }
+
+/* Calorie intake chart (stacked macros) */
+:root { --m-fat: #c4581f; --m-protein: #4f86c9; --m-carbs: #d6962e; }
+@media (prefers-color-scheme: dark) { :root { --m-fat: #c0502a; --m-protein: #4f8bd6; --m-carbs: #b89a35; } }
+.chart-head { display: flex; justify-content: space-between; align-items: baseline; }
+.chart-head figcaption { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.chart-goal { font-size: 14px; font-weight: 600; color: var(--ink); }
+.chart-big { margin: 2px 0 6px; color: var(--ink); font-size: 15px; }
+.chart-big strong { font-size: 30px; letter-spacing: -0.02em; }
+.chart-big .muted { font-size: 13px; }
+#chart .seg-fat { fill: var(--m-fat); }
+#chart .seg-protein { fill: var(--m-protein); }
+#chart .seg-carbs { fill: var(--m-carbs); }
+#chart .hit.on { fill: var(--ink); opacity: .05; }
+.legend { justify-content: center; margin: 8px 0 0; font-size: 13px; }
+.legend .sw { height: 11px; width: 11px; border-radius: 3px; }
+.legend .sw-fat { background: var(--m-fat); }
+.legend .sw-protein { background: var(--m-protein); }
+.legend .sw-carbs { background: var(--m-carbs); }
+.tip { white-space: normal; max-width: 220px; text-align: left; line-height: 1.4; }
+.version { text-align: center; color: var(--muted); font-size: 12px; margin: 14px 0 0; }
+.toast { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 20px; font-size: 14px; font-weight: 600; z-index: 10; transition: opacity .5s; }
+.toast.out { opacity: 0; }

@@ -4,6 +4,8 @@ import Anthropic from "./vendor/anthropic-sdk.js";
 import { addMeal, deleteMeal, mealsForDay } from "./store.js";
 import "./history.js";
 
+export const APP_VERSION = "1.8";
+const VERSION_DATE = "30 Nov 2026";
 const MODEL = "claude-opus-5-5";
 const KEY_STORAGE = "plate.apiKey";
 const TARGET_KEY = "plate.target";
@@ -484,4 +486,21 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && $(
 document.querySelector('.tabbar button[data-tab="addTab"]').addEventListener("click", renderHome);
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+
+// Version label in Settings, and a one-time notice after an update.
+// Updates only replace the app's files; the key and meals in this phone's storage are never touched.
+$("versionLabel").textContent = `Plate v${APP_VERSION} · ${VERSION_DATE}`;
+const seen = localStorage.getItem("plate.version");
+if (seen && seen !== APP_VERSION) toast(`Updated to v${APP_VERSION}`);
+localStorage.setItem("plate.version", APP_VERSION);
+// Ask the phone to keep this app's storage even when space is low.
+navigator.storage?.persist?.();
+
+function toast(msg) {
+  const t = document.createElement("div");
+  t.className = "toast"; t.textContent = msg; t.setAttribute("role", "status");
+  document.body.appendChild(t);
+  setTimeout(() => t.classList.add("out"), 2600);
+  setTimeout(() => t.remove(), 3200);
+}
 renderHome();

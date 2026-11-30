@@ -20,7 +20,7 @@ $("saveKeyBtn").onclick = () => {
 };
 
 // ---------- Photo capture ----------
-$("photoInput").onchange = async (e) => {
+$("photoInput").onchange = $("libraryInput").onchange = async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
   state.photo = await shrinkToJpeg(file);
@@ -213,7 +213,7 @@ $("retryBtn").onclick = resetCapture;
 
 function resetCapture() {
   state.photo = null; state.items = [];
-  $("photoInput").value = ""; $("hintInput").value = "";
+  $("photoInput").value = ""; $("libraryInput").value = ""; $("hintInput").value = "";
   $("preview").hidden = true; $("photoHint").hidden = false;
   $("resultView").hidden = true; $("captureView").hidden = false;
   updateAnalyzeBtn();

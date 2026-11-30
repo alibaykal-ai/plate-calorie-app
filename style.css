@@ -101,3 +101,4 @@ body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .days .meal button { background: none; color: var(--danger); padding: 4px 6px; font-size: 13px; }
 .btn-like { display: flex; align-items: center; justify-content: center; border-radius: 12px; padding: 14px 16px; cursor: pointer; }
 .today li button { background: none; color: var(--danger); padding: 0 0 0 8px; font-size: 13px; }
+.pick-btn { display: block; text-align: center; cursor: pointer; margin-top: 6px; }

@@ -125,8 +125,8 @@ button:disabled { opacity: .45; }
 
 .items { list-style: none; padding: 0; margin: 12px 0 4px; display: grid; gap: 8px; }
 .item { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 10px 10px 14px; }
-.item-head { display: flex; align-items: center; gap: 6px; }
-.item-name { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; font-size: 16px; padding: 4px 0; border-bottom: 1px dashed transparent; }
+.item-head { display: flex; align-items: flex-start; gap: 6px; }
+.item-name { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; font-size: 16px; padding: 4px 0; border-bottom: 1px dashed transparent; resize: none; overflow: hidden; line-height: 1.3; white-space: pre-wrap; word-break: break-word; display: block; }
 .item-name:focus { outline: none; border-bottom-color: var(--line); }
 .x-btn { background: none; color: var(--muted); width: 36px; height: 36px; min-height: 36px; padding: 0; display: grid; place-items: center; border-radius: 18px; }
 .x-btn svg { width: 18px; height: 18px; }

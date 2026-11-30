@@ -105,7 +105,7 @@ const SYSTEM = `You are a registered dietitian estimating the nutrition of a mea
 Work carefully, because the person relies on these numbers to track their intake.
 
 For each distinct food or drink you can see:
-- Name it specifically (e.g. "grilled chicken thigh, skin on", not "meat"). Recognise regional and home-cooked dishes by their proper name.
+- Name it specifically but briefly, in at most about 40 characters (e.g. "Grilled chicken thigh", not "meat"). Recognise regional and home-cooked dishes by their proper name. Put extra detail (ingredients, preparation, "skin on", "blended into the base") in the portion text, not the name.
 - Estimate the portion weight in grams. Use visual scale cues: a standard dinner plate is about 26 cm across, a fork about 19 cm, a tablespoon about 15 ml. Consider depth and height, not only area.
 - Account for things that are easy to miss: cooking oil and butter, sauces, dressings, sugar in drinks, bread on the side.
 - Base calories and macros on standard nutrition references (USDA FoodData Central or equivalent) for that food as prepared.
@@ -128,7 +128,7 @@ const SCHEMA = {
         required: ["name", "portion", "grams", "calories", "protein_g", "carbs_g", "fat_g", "confidence"],
         properties: {
           name: { type: "string" },
-          portion: { type: "string", description: "Plain-language portion, e.g. '1 cup', 'about half the plate'" },
+          portion: { type: "string", description: "Plain-language portion plus any useful detail, e.g. '1 cup, cooked in butter', 'about half the plate'" },
           grams: { type: "number" },
           calories: { type: "number" },
           protein_g: { type: "number" },
@@ -286,7 +286,7 @@ function renderItems() {
     li.className = "item";
     li.innerHTML = `
       <div class="item-head">
-        <input class="item-name" aria-label="Food name">
+        <textarea class="item-name" rows="1" aria-label="Food" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="done" data-1p-ignore data-lpignore="true"></textarea>
         <button class="x-btn" aria-label="Remove"><svg><use href="#i-close"/></svg></button>
       </div>
       <div class="item-meta"></div>
@@ -300,7 +300,11 @@ function renderItems() {
       </div>`;
     const name = li.querySelector(".item-name");
     name.value = it.name;
-    name.onchange = () => { it.name = name.value; };
+    const fit = () => { name.style.height = "auto"; name.style.height = name.scrollHeight + "px"; };
+    name.oninput = fit;
+    name.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); name.blur(); } };
+    name.onchange = () => { it.name = name.value.replace(/\s*\n\s*/g, " ").trim(); };
+    requestAnimationFrame(fit);
     const meta = li.querySelector(".item-meta");
     meta.textContent = `${it.portion} · P ${round(it.protein_g)} · C ${round(it.carbs_g)} · F ${round(it.fat_g)} g`;
     if (it.confidence === "low") {
@@ -338,7 +342,7 @@ $("addItemBtn").onclick = () => {
   $("addItemForm").hidden = false;
   $("addItemBtn").hidden = true;
   $("addStatus").textContent = "";
-  $("addName").focus();
+  $("addFood").focus();
 };
 const closeAddForm = () => {
   $("addItemForm").reset();
@@ -349,7 +353,7 @@ $("addCancelBtn").onclick = closeAddForm;
 
 $("addItemForm").onsubmit = async (e) => {
   e.preventDefault();
-  const name = $("addName").value.trim(), amount = $("addAmount").value.trim();
+  const name = $("addFood").value.trim(), amount = $("addAmount").value.trim();
   if (!name || !amount) return;
   $("addSubmitBtn").disabled = true;
   $("addStatus").className = "add-status";

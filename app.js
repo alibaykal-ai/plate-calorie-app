@@ -5,7 +5,7 @@ import { addMeal, deleteMeal, putMeal, mealsForDay, allMeals } from "./store.js"
 import "./history.js";
 import "./sync.js";
 
-export const APP_VERSION = "2.6";
+export const APP_VERSION = "2.7";
 const VERSION_DATE = "1 Dec 2026";
 const MODEL = "claude-opus-5-5";
 const KEY_STORAGE = "plate.apiKey";
@@ -570,7 +570,10 @@ function renderUsage() {
 // ---------- Home (today) ----------
 async function renderHome() {
   $("keyCard").hidden = !!getKey();
-  $("todayDate").textContent = new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+  const now = new Date();
+  $("calDow").textContent = now.toLocaleDateString([], { weekday: "short" }).toUpperCase();
+  $("calDay").textContent = now.getDate();
+  $("todayDate").setAttribute("aria-label", now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }));
 
   const meals = (await mealsForDay(new Date())).sort((a, b) => a.time - b.time);
   const t = totals(meals);

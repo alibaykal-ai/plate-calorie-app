@@ -267,3 +267,9 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
 .pbar i { display: block; height: 100%; background: var(--blue); border-radius: 2px; }
 .usage { margin: 4px 0; font-weight: 600; }
 .macro .of { display: block; font-style: normal; font-size: 11px; color: var(--muted); }
+/* Apple-style calendar tile next to "Today" */
+.title-row { display: flex; align-items: center; gap: 12px; }
+.cal-icon { width: 46px; height: 46px; border-radius: 11px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(0,0,0,.08); display: flex; flex-direction: column; align-items: center; overflow: hidden; flex: none; }
+.cal-dow { width: 100%; text-align: center; font-size: 10px; font-weight: 700; letter-spacing: .04em; line-height: 14px; color: #fff; background: var(--accent); }
+.cal-day { font-size: 22px; font-weight: 600; line-height: 31px; color: var(--ink); letter-spacing: -0.02em; }
+@media (prefers-color-scheme: dark) { .cal-dow { color: #1d140e; } }

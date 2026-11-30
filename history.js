@@ -264,7 +264,7 @@ function renderDays(days) {
       row.className = "meal";
       const t = new Date(m.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       row.innerHTML = `<span></span><span>${fmt(m.calories)} <button>Delete</button></span>`;
-      row.firstChild.textContent = `${t} · ${m.items.map((i) => i.name).slice(0, 3).join(", ")}`;
+      row.firstChild.textContent = `${m.mealType ? m.mealType + " " : ""}${t} · ${m.items.map((i) => i.name).slice(0, 3).join(", ")}`;
       row.querySelector("button").onclick = async () => {
         if (!confirm("Delete this meal?")) return;
         await deleteMeal(m.id);

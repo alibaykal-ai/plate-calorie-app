@@ -1,39 +1,55 @@
 // Plate: photo calorie counter (personal web app).
 // Talks to the Claude API straight from the phone, using the user's own key.
 import Anthropic from "./vendor/anthropic-sdk.js";
-import { addMeal, mealsForDay } from "./store.js";
+import { addMeal, deleteMeal, mealsForDay } from "./store.js";
 import "./history.js";
 
 const MODEL = "claude-opus-5-5";
 const KEY_STORAGE = "plate.apiKey";
+const TARGET_KEY = "plate.target";
 const MAX_SIDE = 1568; // long edge sent to Claude; larger adds cost, not accuracy
 
 const $ = (id) => document.getElementById(id);
-const state = { photo: null, items: [], note: "" };
+const round = (n) => Math.round(n);
+const fmt = (n) => round(n).toLocaleString();
+const state = { photo: null, photoTime: null, items: [], note: "", mealType: null, abort: null, timer: null };
 
 // ---------- Settings ----------
 const getKey = () => localStorage.getItem(KEY_STORAGE) || "";
-$("settingsBtn").onclick = () => { $("keyInput").value = getKey(); $("settingsDlg").showModal(); };
-$("saveKeyBtn").onclick = () => {
+const getTarget = () => Number(localStorage.getItem(TARGET_KEY)) || 0;
+const openSettings = () => { $("keyInput").value = getKey(); $("settingsDlg").showModal(); };
+$("settingsBtn").addEventListener("click", openSettings);
+$("keyCardBtn").onclick = () => { $("targetInput").value = getTarget() || ""; openSettings(); };
+$("saveKeyBtn").addEventListener("click", () => {
   localStorage.setItem(KEY_STORAGE, $("keyInput").value.trim());
-  updateAnalyzeBtn();
-};
+  setTimeout(renderHome, 0); // history.js saves the target in the same click
+});
+
+// ---------- Views ----------
+function showMealView(on) {
+  $("homeView").hidden = on;
+  $("mealView").hidden = !on;
+  $("tabbar").hidden = on;
+  document.body.classList.toggle("meal-mode", on);
+  window.scrollTo(0, 0);
+}
 
 // ---------- Photo capture ----------
-$("photoInput").onchange = $("libraryInput").onchange = async (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  state.photo = await shrinkToJpeg(file);
-  $("preview").src = "data:image/jpeg;base64," + state.photo;
-  $("preview").hidden = false;
-  $("photoHint").hidden = true;
-  setStatus("");
-  updateAnalyzeBtn();
-};
-
-function updateAnalyzeBtn() {
-  $("analyzeBtn").disabled = !state.photo;
-  if (state.photo && !getKey()) setStatus("Add your API key in Settings (⚙︎) first.");
+for (const id of ["photoInput", "libraryInput"]) {
+  $(id).onchange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!getKey()) { openSettings(); return; }
+    state.photo = await shrinkToJpeg(file);
+    // A photo picked from the library keeps its own time, if it looks plausible (last 14 days).
+    const t = file.lastModified;
+    state.photoTime = id === "libraryInput" && t && Date.now() - t < 14 * 864e5 ? t : Date.now();
+    $("preview").src = "data:image/jpeg;base64," + state.photo;
+    $("hintInput").value = "";
+    showMealView(true);
+    analyze();
+  };
 }
 
 async function shrinkToJpeg(file) {
@@ -88,14 +104,30 @@ const SCHEMA = {
   },
 };
 
-$("analyzeBtn").onclick = async () => {
-  const key = getKey();
-  if (!key) { $("settingsBtn").click(); return; }
-  $("analyzeBtn").disabled = true;
-  setStatus("Looking at your plate… this can take 20–40 seconds.");
+function setPhase(phase) {
+  // phase: "loading" | "error" | "review"
+  $("loadingBox").hidden = phase !== "loading";
+  $("photoFrame").classList.toggle("scanning", phase === "loading");
+  $("errorBox").hidden = phase !== "error";
+  $("reviewBox").hidden = phase !== "review";
+  $("photoFrame").classList.toggle("compact", phase === "review");
+  $("saveBar").hidden = phase !== "review";
+}
+
+async function analyze(hint = "") {
+  setPhase("loading");
+  $("loadingTitle").textContent = hint ? "Recounting with your note…" : "Looking at your plate…";
+  const started = Date.now();
+  clearInterval(state.timer);
+  $("loadingSub").textContent = "Usually 20–40 seconds";
+  state.timer = setInterval(() => {
+    const s = Math.round((Date.now() - started) / 1000);
+    $("loadingSub").textContent = s < 12 ? "Identifying the foods" : s < 25 ? "Estimating portions" : "Working out calories and macros";
+  }, 1000);
+  state.abort = new AbortController();
+
   try {
-    const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true });
-    const hint = $("hintInput").value.trim();
+    const client = new Anthropic({ apiKey: getKey(), dangerouslyAllowBrowser: true });
     const response = await client.beta.messages.create({
       model: MODEL,
       max_tokens: 16000,
@@ -110,23 +142,25 @@ $("analyzeBtn").onclick = async () => {
           { type: "text", text: hint ? `Note from me: ${hint}` : "Estimate this meal." },
         ],
       }],
-    });
+    }, { signal: state.abort.signal });
 
     if (response.stop_reason === "refusal") throw new Error("Claude declined to analyse this photo. Try another one.");
     if (response.stop_reason === "max_tokens") throw new Error("The answer was cut off. Please try again.");
-    const text = response.content.find((b) => b.type === "text")?.text;
-    const data = JSON.parse(text);
+    const data = JSON.parse(response.content.find((b) => b.type === "text")?.text);
 
-    state.items = data.items.map((it) => ({ ...it, baseGrams: it.grams }));
+    state.items = data.items;
     state.note = data.note;
-    showResult();
-    setStatus("");
+    if (!state.items.length) throw new Error(data.note || "No food found in this photo.");
+    showReview();
   } catch (err) {
-    setStatus(friendlyError(err), true);
+    if (err instanceof Anthropic.APIUserAbortError || err?.name === "AbortError") return;
+    $("errorText").textContent = friendlyError(err);
+    $("errorRetryBtn").onclick = () => analyze(hint);
+    setPhase("error");
   } finally {
-    $("analyzeBtn").disabled = !state.photo;
+    clearInterval(state.timer);
   }
-};
+}
 
 function friendlyError(err) {
   if (err instanceof Anthropic.AuthenticationError) return "The API key was not accepted. Check it in Settings.";
@@ -137,8 +171,36 @@ function friendlyError(err) {
   return err.message || "Something went wrong.";
 }
 
-// ---------- Result editing ----------
-const round = (n) => Math.round(n);
+// ---------- Review ----------
+function guessMealType(time) {
+  const h = new Date(time).getHours();
+  return h < 11 ? "Breakfast" : h < 16 ? "Lunch" : h < 22 ? "Dinner" : "Snack";
+}
+
+function toLocalInput(t) {
+  const d = new Date(t);
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+}
+
+function showReview() {
+  $("mealTime").value = toLocalInput(state.photoTime);
+  selectMealType(state.mealType || guessMealType(state.photoTime));
+  $("resultNote").textContent = state.note;
+  $("resultNote").hidden = !state.note;
+  renderItems();
+  setPhase("review");
+}
+
+function selectMealType(type) {
+  state.mealType = type;
+  document.querySelectorAll("#mealTypeChips button").forEach((b) => {
+    b.classList.toggle("on", b.dataset.type === type);
+    b.setAttribute("aria-checked", String(b.dataset.type === type));
+  });
+}
+document.querySelectorAll("#mealTypeChips button").forEach((b) => { b.onclick = () => selectMealType(b.dataset.type); });
+$("mealTime").onchange = () => { const t = new Date($("mealTime").value).getTime(); if (t) state.photoTime = t; };
 
 function totals(items) {
   return items.reduce((t, it) => ({
@@ -149,99 +211,165 @@ function totals(items) {
   }), { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 });
 }
 
-function showResult() {
-  $("captureView").hidden = true;
-  $("resultView").hidden = false;
-  $("resultNote").textContent = state.note;
-  renderItems();
-}
-
 function renderItems() {
   const list = $("itemList");
   list.innerHTML = "";
   state.items.forEach((it, i) => {
     const li = document.createElement("li");
+    li.className = "item";
     li.innerHTML = `
       <div class="item-head">
-        <input class="item-name" value="" aria-label="Food name">
-        <span class="item-kcal">${round(it.calories)} kcal</span>
+        <input class="item-name" aria-label="Food name">
+        <button class="x-btn" aria-label="Remove"><svg><use href="#i-close"/></svg></button>
       </div>
-      <div class="item-sub">${escapeHtml(it.portion)} · P ${round(it.protein_g)}g · C ${round(it.carbs_g)}g · F ${round(it.fat_g)}g
-        ${it.confidence === "low" ? ' · <span class="conf-low">unsure</span>' : ""}</div>
-      <div class="item-edit">
-        <input type="number" inputmode="decimal" min="0" value="${round(it.grams)}" aria-label="Grams"> g
-        <button class="del" aria-label="Remove">Remove</button>
+      <div class="item-meta"></div>
+      <div class="item-foot">
+        <div class="stepper" ${it.grams ? "" : "hidden"}>
+          <button class="minus" aria-label="Less">−</button>
+          <label><input type="number" inputmode="decimal" min="0" aria-label="Grams"> g</label>
+          <button class="plus" aria-label="More">+</button>
+        </div>
+        <div class="item-kcal">${fmt(it.calories)} <small>kcal</small></div>
       </div>`;
     const name = li.querySelector(".item-name");
     name.value = it.name;
     name.onchange = () => { it.name = name.value; };
-    li.querySelector("input[type=number]").onchange = (e) => scaleItem(it, Number(e.target.value));
-    li.querySelector(".del").onclick = () => { state.items.splice(i, 1); renderItems(); };
+    const meta = li.querySelector(".item-meta");
+    meta.textContent = `${it.portion} · P ${round(it.protein_g)} · C ${round(it.carbs_g)} · F ${round(it.fat_g)} g`;
+    if (it.confidence === "low") {
+      const tag = document.createElement("span");
+      tag.className = "check-tag"; tag.textContent = "Check portion";
+      meta.prepend(tag);
+    }
+    const grams = li.querySelector("input[type=number]");
+    grams.value = round(it.grams);
+    grams.onchange = () => scaleItem(it, Number(grams.value));
+    li.querySelector(".minus").onclick = () => scaleItem(it, Math.max(5, round(it.grams * 0.9)));
+    li.querySelector(".plus").onclick = () => scaleItem(it, round(it.grams * 1.1));
+    li.querySelector(".x-btn").onclick = () => { state.items.splice(i, 1); renderItems(); };
     list.appendChild(li);
   });
   const t = totals(state.items);
-  $("totalKcal").textContent = round(t.calories);
-  $("totalMacros").textContent = `Protein ${round(t.protein_g)}g · Carbs ${round(t.carbs_g)}g · Fat ${round(t.fat_g)}g`;
+  $("totalKcal").textContent = fmt(t.calories);
+  $("totalMacros").textContent = `Protein ${round(t.protein_g)} g · Carbs ${round(t.carbs_g)} g · Fat ${round(t.fat_g)} g`;
+  $("saveBtn").textContent = `Save · ${fmt(t.calories)} kcal`;
 }
 
 // Changing the weight scales calories and macros in proportion.
 function scaleItem(it, grams) {
-  if (!(grams >= 0) || !it.grams) return;
+  if (!(grams > 0) || !it.grams) return;
   const f = grams / it.grams;
   for (const k of ["calories", "protein_g", "carbs_g", "fat_g"]) it[k] *= f;
   it.grams = grams;
-  it.portion = `${round(grams)} g (edited)`;
+  it.portion = `${round(grams)} g`;
   renderItems();
 }
 
 $("addItemBtn").onclick = () => {
   const name = prompt("What did it miss?");
   if (!name) return;
-  const kcal = Number(prompt(`Calories for ${name}?`));
+  const kcal = Number(prompt(`About how many calories in the ${name}?`));
   if (!(kcal >= 0)) return;
   state.items.push({ name, portion: "added by you", grams: 0, calories: kcal, protein_g: 0, carbs_g: 0, fat_g: 0, confidence: "high" });
   renderItems();
 };
 
+$("recountBtn").onclick = () => {
+  const hint = $("hintInput").value.trim();
+  if (!hint) { $("hintInput").focus(); return; }
+  analyze(hint);
+};
+
 $("saveBtn").onclick = async () => {
   const t = totals(state.items);
-  await addMeal({ time: Date.now(), items: state.items, ...t });
-  resetCapture();
-  renderToday();
+  await addMeal({ time: state.photoTime, mealType: state.mealType, items: state.items, note: state.note, ...t });
+  closeMeal();
 };
-$("retryBtn").onclick = resetCapture;
 
-function resetCapture() {
-  state.photo = null; state.items = [];
-  $("photoInput").value = ""; $("libraryInput").value = ""; $("hintInput").value = "";
-  $("preview").hidden = true; $("photoHint").hidden = false;
-  $("resultView").hidden = true; $("captureView").hidden = false;
-  updateAnalyzeBtn();
+function leaveMeal() {
+  if (!$("reviewBox").hidden && !confirm("Discard this meal?")) return;
+  state.abort?.abort();
+  closeMeal();
+}
+$("discardBtn").onclick = leaveMeal;
+$("backBtn").onclick = leaveMeal;
+
+function closeMeal() {
+  clearInterval(state.timer);
+  Object.assign(state, { photo: null, items: [], note: "", mealType: null });
+  showMealView(false);
+  renderHome();
 }
 
-// ---------- Today ----------
-async function renderToday() {
-  const meals = await mealsForDay(new Date());
+// ---------- Home (today) ----------
+async function renderHome() {
+  $("keyCard").hidden = !!getKey();
+  $("todayDate").textContent = new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+
+  const meals = (await mealsForDay(new Date())).sort((a, b) => a.time - b.time);
+  const t = totals(meals);
+  const target = getTarget();
+  const C = 2 * Math.PI * 52;
+  const ring = $("ringFg");
+  ring.style.strokeDasharray = C;
+
+  $("eatenVal").textContent = fmt(t.calories);
+  $("targetStat").hidden = !target;
+  if (target) {
+    const left = target - t.calories;
+    $("targetVal").textContent = fmt(target);
+    $("ringValue").textContent = fmt(Math.abs(left));
+    $("ringLabel").textContent = left >= 0 ? "kcal left" : "kcal over";
+    ring.style.strokeDashoffset = C * (1 - Math.min(1, t.calories / target));
+    ring.classList.toggle("over", left < 0);
+  } else {
+    $("ringValue").textContent = fmt(t.calories);
+    $("ringLabel").textContent = "kcal eaten";
+    ring.style.strokeDashoffset = C * (t.calories ? 0 : 1);
+    ring.classList.remove("over");
+  }
+  $("macroBars").innerHTML = [["Protein", t.protein_g], ["Carbs", t.carbs_g], ["Fat", t.fat_g]]
+    .map(([k, v]) => `<div class="macro"><span>${k}</span><strong>${round(v)} g</strong></div>`).join("");
+
   const list = $("todayList");
   list.innerHTML = "";
+  if (!meals.length) {
+    list.innerHTML = '<li class="empty-meals">No meals yet today. Take a photo of your next plate.</li>';
+    return;
+  }
   for (const m of meals) {
     const li = document.createElement("li");
+    const det = document.createElement("details");
     const time = new Date(m.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    li.innerHTML = `<span>${time} · ${escapeHtml(m.items.map((i) => i.name).slice(0, 3).join(", "))}</span><strong>${round(m.calories)}</strong>`;
+    det.innerHTML = `<summary>
+        <div><div class="meal-type"></div><div class="meal-items"></div></div>
+        <div class="meal-kcal">${fmt(m.calories)}<small> kcal</small></div>
+      </summary>
+      <ul class="meal-detail"></ul>
+      <button class="text-btn danger">Delete meal</button>`;
+    det.querySelector(".meal-type").textContent = `${m.mealType || "Meal"} · ${time}`;
+    det.querySelector(".meal-items").textContent = m.items.map((i) => i.name).join(", ");
+    const ul = det.querySelector(".meal-detail");
+    for (const it of m.items) {
+      const row = document.createElement("li");
+      row.innerHTML = "<span></span><span></span>";
+      row.children[0].textContent = it.name;
+      row.children[1].textContent = `${fmt(it.calories)} kcal`;
+      ul.appendChild(row);
+    }
+    det.querySelector(".danger").onclick = async () => {
+      if (!confirm("Delete this meal?")) return;
+      await deleteMeal(m.id);
+      renderHome();
+    };
+    li.appendChild(det);
     list.appendChild(li);
   }
-  const total = meals.reduce((s, m) => s + m.calories, 0);
-  $("todayTotal").textContent = meals.length ? `· ${round(total)} kcal` : "· nothing logged yet";
 }
 
-function setStatus(msg, isError = false) {
-  $("status").textContent = msg;
-  $("status").classList.toggle("error", isError);
-}
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-}
+// Refresh "today" when the app comes back to the foreground (e.g. the next morning).
+document.addEventListener("visibilitychange", () => { if (!document.hidden && $("mealView").hidden) renderHome(); });
+document.querySelector('.tabbar button[data-tab="addTab"]').addEventListener("click", renderHome);
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
-updateAnalyzeBtn();
-renderToday();
+renderHome();

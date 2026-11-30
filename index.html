@@ -14,59 +14,134 @@
   <title>Plate</title>
 </head>
 <body>
-  <header class="top">
-    <h1>Plate</h1>
-    <button id="settingsBtn" class="icon-btn" aria-label="Settings">⚙︎</button>
-  </header>
+  <!-- Shared icons -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.8" fill="currentColor"/><path d="M4 17l5-5 4 4 3-3 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8h-5v-5H9v5H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 19V11M12 19V5M19 19v-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
 
-  <main>
-   <div id="addTab">
-    <!-- Capture -->
-    <section id="captureView">
-      <label class="photo-drop" id="photoDrop">
-        <input id="photoInput" type="file" accept="image/*" capture="environment" hidden>
-        <img id="preview" alt="" hidden>
-        <span id="photoHint">📷<br>Take a photo of your plate</span>
-      </label>
-      <label class="link-btn pick-btn">🖼️ Choose from your photos<input id="libraryInput" type="file" accept="image/*" hidden></label>
+  <!-- ================= HOME ================= -->
+  <div id="addTab">
+    <section id="homeView">
+      <header class="top">
+        <div>
+          <div class="eyebrow" id="todayDate"></div>
+          <h1>Today</h1>
+        </div>
+        <button id="settingsBtn" class="icon-btn" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
+      </header>
 
-      <label class="field">
-        <span>Anything the photo can't show? (optional)</span>
-        <input id="hintInput" type="text" placeholder="e.g. fried in butter, large plate, no sugar">
-      </label>
-
-      <button id="analyzeBtn" class="primary" disabled>Count calories</button>
-      <p id="status" class="status" role="status"></p>
-    </section>
-
-    <!-- Result -->
-    <section id="resultView" hidden>
-      <div class="total-card">
-        <div class="total-label">Estimated total</div>
-        <div class="total-value"><span id="totalKcal">0</span> kcal</div>
-        <div class="macros" id="totalMacros"></div>
+      <div id="keyCard" class="card notice" hidden>
+        <strong>One step before your first photo</strong>
+        <p>Add your Anthropic API key so Plate can analyse photos. It stays on this phone.</p>
+        <button id="keyCardBtn" class="primary">Add API key</button>
       </div>
 
-      <p class="note" id="resultNote"></p>
+      <div class="card summary">
+        <div class="ring-wrap">
+          <svg viewBox="0 0 120 120" class="ring" aria-hidden="true">
+            <circle cx="60" cy="60" r="52" class="ring-bg"/>
+            <circle cx="60" cy="60" r="52" class="ring-fg" id="ringFg"/>
+          </svg>
+          <div class="ring-center">
+            <div class="ring-value" id="ringValue">0</div>
+            <div class="ring-label" id="ringLabel">kcal eaten</div>
+          </div>
+        </div>
+        <div class="summary-side">
+          <div class="stat"><span class="stat-label">Eaten</span><span class="stat-value" id="eatenVal">0</span></div>
+          <div class="stat" id="targetStat"><span class="stat-label">Target</span><span class="stat-value" id="targetVal">–</span></div>
+          <div class="macro-bars" id="macroBars"></div>
+        </div>
+      </div>
 
-      <ul id="itemList" class="items"></ul>
-      <button id="addItemBtn" class="link-btn">+ Add something it missed</button>
+      <div class="actions">
+        <label class="big-btn primary-btn">
+          <svg><use href="#i-camera"/></svg><span>Take photo</span>
+          <input id="photoInput" type="file" accept="image/*" capture="environment" hidden>
+        </label>
+        <label class="big-btn secondary-btn">
+          <svg><use href="#i-image"/></svg><span>Choose photo</span>
+          <input id="libraryInput" type="file" accept="image/*" hidden>
+        </label>
+      </div>
 
-      <div class="row">
+      <h2>Meals</h2>
+      <ul id="todayList" class="meals"></ul>
+    </section>
+
+    <!-- ================= ANALYSE / REVIEW ================= -->
+    <section id="mealView" hidden>
+      <header class="top sub">
+        <button id="backBtn" class="icon-btn" aria-label="Discard and go back"><svg><use href="#i-back"/></svg></button>
+        <h1 class="h-sub">New meal</h1>
+        <span class="icon-btn-spacer"></span>
+      </header>
+
+      <div class="photo-frame" id="photoFrame">
+        <img id="preview" alt="Your meal photo">
+        <div class="scan" id="scan"><div class="scan-line"></div></div>
+      </div>
+
+      <div id="loadingBox" class="loading" role="status">
+        <div class="loading-title" id="loadingTitle">Looking at your plate…</div>
+        <div class="loading-sub" id="loadingSub">Usually 20–40 seconds</div>
+      </div>
+
+      <div id="errorBox" class="card error-card" hidden>
+        <p id="errorText"></p>
+        <div class="row">
+          <button id="errorRetryBtn" class="primary">Try again</button>
+        </div>
+      </div>
+
+      <div id="reviewBox" hidden>
+        <div class="total-row">
+          <div>
+            <div class="total-value"><span id="totalKcal">0</span><small> kcal</small></div>
+            <div class="macros" id="totalMacros"></div>
+          </div>
+        </div>
+
+        <div class="chips" id="mealTypeChips" role="radiogroup" aria-label="Meal">
+          <button data-type="Breakfast">Breakfast</button>
+          <button data-type="Lunch">Lunch</button>
+          <button data-type="Dinner">Dinner</button>
+          <button data-type="Snack">Snack</button>
+        </div>
+        <label class="when">When
+          <input id="mealTime" type="datetime-local">
+        </label>
+
+        <p class="note" id="resultNote"></p>
+
+        <ul id="itemList" class="items"></ul>
+        <button id="addItemBtn" class="text-btn">+ Add something it missed</button>
+
+        <details class="recount">
+          <summary>Something it couldn't see? Add a detail and recount</summary>
+          <div class="recount-body">
+            <input id="hintInput" type="text" placeholder="e.g. fried in butter, no sugar, half portion">
+            <button id="recountBtn" class="secondary">Recount</button>
+          </div>
+        </details>
+      </div>
+
+      <div class="savebar" id="saveBar" hidden>
+        <button id="discardBtn" class="secondary">Discard</button>
         <button id="saveBtn" class="primary">Save meal</button>
-        <button id="retryBtn" class="secondary">New photo</button>
       </div>
     </section>
+  </div>
 
-    <!-- Today -->
-    <section id="todayView" class="add-only">
-      <h2>Today <span class="muted" id="todayTotal"></span></h2>
-      <ul id="todayList" class="today"></ul>
-    </section>
-   </div>
-
-   <!-- History -->
-   <div id="historyTab" hidden>
+  <!-- ================= HISTORY ================= -->
+  <div id="historyTab" hidden>
+    <header class="top"><h1>History</h1></header>
     <div class="seg" role="tablist" id="rangeSeg">
       <button data-range="week" class="on">Week</button>
       <button data-range="month">Month</button>
@@ -89,15 +164,14 @@
     </div>
     <h2>Days</h2>
     <ul id="dayList" class="days"></ul>
-   </div>
-  </main>
+  </div>
 
-  <nav class="tabbar">
-    <button data-tab="addTab" class="on">📷<span>Add meal</span></button>
-    <button data-tab="historyTab">📈<span>History</span></button>
+  <nav class="tabbar" id="tabbar">
+    <button data-tab="addTab" class="on"><svg><use href="#i-home"/></svg><span>Today</span></button>
+    <button data-tab="historyTab"><svg><use href="#i-chart"/></svg><span>History</span></button>
   </nav>
 
-  <!-- Settings -->
+  <!-- ================= SETTINGS ================= -->
   <dialog id="settingsDlg">
     <form method="dialog">
       <h2>Settings</h2>

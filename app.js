@@ -5,7 +5,7 @@ import { addMeal, deleteMeal, mealsForDay } from "./store.js";
 import "./history.js";
 import "./sync.js";
 
-export const APP_VERSION = "2.3";
+export const APP_VERSION = "2.4";
 const VERSION_DATE = "30 Nov 2026";
 const MODEL = "claude-opus-5-5";
 const KEY_STORAGE = "plate.apiKey";

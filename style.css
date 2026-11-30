@@ -240,3 +240,4 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
 .sync-box input[type=password], .sync-box input[type=text] { margin-bottom: 8px; }
 .chk { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); margin: 2px 0 10px; }
 .chk input { width: 20px; height: 20px; }
+@media (prefers-color-scheme: dark) { .ring-bg { stroke: #3d5a80; } }

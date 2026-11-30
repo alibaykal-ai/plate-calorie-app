@@ -8,9 +8,9 @@ const fmt = (n) => round(n).toLocaleString();
 let range = "week";
 
 // ---------- Tabs ----------
-document.querySelectorAll(".tabbar button").forEach((b) => {
+document.querySelectorAll(".tabbar button[data-tab]").forEach((b) => {
   b.onclick = () => {
-    document.querySelectorAll(".tabbar button").forEach((x) => x.classList.toggle("on", x === b));
+    document.querySelectorAll(".tabbar button[data-tab]").forEach((x) => x.classList.toggle("on", x === b));
     $("addTab").hidden = b.dataset.tab !== "addTab";
     $("historyTab").hidden = b.dataset.tab !== "historyTab";
     if (b.dataset.tab === "historyTab") render();

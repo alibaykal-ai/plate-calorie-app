@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Plate">
+  <meta name="theme-color" content="#f6f4ef">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="style.css">
+  <title>Plate</title>
+</head>
+<body>
+  <header class="top">
+    <h1>Plate</h1>
+    <button id="settingsBtn" class="icon-btn" aria-label="Settings">⚙︎</button>
+  </header>
+
+  <main>
+   <div id="addTab">
+    <!-- Capture -->
+    <section id="captureView">
+      <label class="photo-drop" id="photoDrop">
+        <input id="photoInput" type="file" accept="image/*" capture="environment" hidden>
+        <img id="preview" alt="" hidden>
+        <span id="photoHint">📷<br>Take a photo of your plate</span>
+      </label>
+
+      <label class="field">
+        <span>Anything the photo can't show? (optional)</span>
+        <input id="hintInput" type="text" placeholder="e.g. fried in butter, large plate, no sugar">
+      </label>
+
+      <button id="analyzeBtn" class="primary" disabled>Count calories</button>
+      <p id="status" class="status" role="status"></p>
+    </section>
+
+    <!-- Result -->
+    <section id="resultView" hidden>
+      <div class="total-card">
+        <div class="total-label">Estimated total</div>
+        <div class="total-value"><span id="totalKcal">0</span> kcal</div>
+        <div class="macros" id="totalMacros"></div>
+      </div>
+
+      <p class="note" id="resultNote"></p>
+
+      <ul id="itemList" class="items"></ul>
+      <button id="addItemBtn" class="link-btn">+ Add something it missed</button>
+
+      <div class="row">
+        <button id="saveBtn" class="primary">Save meal</button>
+        <button id="retryBtn" class="secondary">New photo</button>
+      </div>
+    </section>
+
+    <!-- Today -->
+    <section id="todayView" class="add-only">
+      <h2>Today <span class="muted" id="todayTotal"></span></h2>
+      <ul id="todayList" class="today"></ul>
+    </section>
+   </div>
+
+   <!-- History -->
+   <div id="historyTab" hidden>
+    <div class="seg" role="tablist" id="rangeSeg">
+      <button data-range="week" class="on">Week</button>
+      <button data-range="month">Month</button>
+      <button data-range="year">Year</button>
+    </div>
+    <div class="tiles">
+      <div class="tile"><div class="tile-label">Daily average</div><div class="tile-value" id="avgVal">–</div><div class="tile-sub" id="avgSub"></div></div>
+      <div class="tile"><div class="tile-label" id="targetLabel">Days on target</div><div class="tile-value" id="onTargetVal">–</div><div class="tile-sub" id="onTargetSub"></div></div>
+    </div>
+    <figure class="chart">
+      <figcaption id="chartTitle">Calories per day</figcaption>
+      <div class="legend" id="chartLegend"></div>
+      <div id="chart"></div>
+      <div id="tip" class="tip" hidden></div>
+    </figure>
+    <div class="tiles">
+      <div class="tile"><div class="tile-label">Avg protein</div><div class="tile-value small-v" id="avgP">–</div></div>
+      <div class="tile"><div class="tile-label">Avg carbs</div><div class="tile-value small-v" id="avgC">–</div></div>
+      <div class="tile"><div class="tile-label">Avg fat</div><div class="tile-value small-v" id="avgF">–</div></div>
+    </div>
+    <h2>Days</h2>
+    <ul id="dayList" class="days"></ul>
+   </div>
+  </main>
+
+  <nav class="tabbar">
+    <button data-tab="addTab" class="on">📷<span>Add meal</span></button>
+    <button data-tab="historyTab">📈<span>History</span></button>
+  </nav>
+
+  <!-- Settings -->
+  <dialog id="settingsDlg">
+    <form method="dialog">
+      <h2>Settings</h2>
+      <label class="field">
+        <span>Anthropic API key</span>
+        <input id="keyInput" type="password" autocomplete="off" placeholder="sk-ant-…">
+      </label>
+      <p class="muted small">Stored only on this phone. Used only to send your photos to Claude for analysis.</p>
+      <label class="field">
+        <span>Daily calorie target (optional)</span>
+        <input id="targetInput" type="number" inputmode="numeric" min="0" placeholder="e.g. 2000">
+      </label>
+      <div class="field">
+        <span>Backup</span>
+        <div class="row">
+          <button type="button" id="exportBtn" class="secondary">Export</button>
+          <label class="secondary btn-like">Import<input id="importInput" type="file" accept="application/json" hidden></label>
+        </div>
+        <p class="muted small">Export saves all your meals to a file (to Files or iCloud Drive). Import restores them.</p>
+      </div>
+      <div class="row">
+        <button value="cancel" class="secondary">Cancel</button>
+        <button id="saveKeyBtn" value="save" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

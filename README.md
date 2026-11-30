@@ -1,4 +1,4 @@
-# Plate
+# Calorie Counter
 
 A personal photo calorie counter. Take a photo of your plate and Claude estimates the calories, portions and macros. Meals are saved on the phone, with daily, weekly, monthly and yearly averages and trends.
 

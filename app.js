@@ -1,10 +1,10 @@
-// Plate: photo calorie counter (personal web app).
+// Calorie Counter: photo calorie counter (personal web app).
 // Talks to the Claude API straight from the phone, using the user's own key.
 import Anthropic from "./vendor/anthropic-sdk.js";
 import { addMeal, deleteMeal, mealsForDay } from "./store.js";
 import "./history.js";
 
-export const APP_VERSION = "1.8";
+export const APP_VERSION = "1.9";
 const VERSION_DATE = "30 Nov 2026";
 const MODEL = "claude-opus-5-5";
 const KEY_STORAGE = "plate.apiKey";
@@ -489,7 +489,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 
 // Version label in Settings, and a one-time notice after an update.
 // Updates only replace the app's files; the key and meals in this phone's storage are never touched.
-$("versionLabel").textContent = `Plate v${APP_VERSION} · ${VERSION_DATE}`;
+$("versionLabel").textContent = `Calorie Counter v${APP_VERSION} · ${VERSION_DATE}`;
 const seen = localStorage.getItem("plate.version");
 if (seen && seen !== APP_VERSION) toast(`Updated to v${APP_VERSION}`);
 localStorage.setItem("plate.version", APP_VERSION);

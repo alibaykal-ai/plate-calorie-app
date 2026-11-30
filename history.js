@@ -36,7 +36,7 @@ $("saveKeyBtn").addEventListener("click", () => {
 $("exportBtn").onclick = async () => {
   const meals = await allMeals();
   const blob = new Blob([JSON.stringify({ app: "plate", version: 1, meals }, null, 1)], { type: "application/json" });
-  const file = new File([blob], `plate-backup-${dayKey(new Date())}.json`, { type: "application/json" });
+  const file = new File([blob], `calorie-counter-backup-${dayKey(new Date())}.json`, { type: "application/json" });
   if (navigator.canShare?.({ files: [file] })) {
     await navigator.share({ files: [file] }).catch(() => {});
   } else {
@@ -60,7 +60,7 @@ $("importInput").onchange = async (e) => {
     alert(`Imported ${added} meal${added === 1 ? "" : "s"}.`);
     render();
   } catch {
-    alert("That file couldn't be read as a Plate backup.");
+    alert("That file couldn't be read as a Calorie Counter backup.");
   }
   e.target.value = "";
 };

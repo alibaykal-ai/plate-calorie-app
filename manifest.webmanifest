@@ -1,6 +1,6 @@
 {
-  "name": "Plate – calorie counter",
-  "short_name": "Plate",
+  "name": "Calorie Counter",
+  "short_name": "Calorie Counter",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

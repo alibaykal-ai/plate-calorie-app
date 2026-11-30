@@ -5,7 +5,7 @@ import { addMeal, deleteMeal, putMeal, mealsForDay, allMeals } from "./store.js"
 import "./history.js";
 import "./sync.js";
 
-export const APP_VERSION = "2.8";
+export const APP_VERSION = "2.9";
 const VERSION_DATE = "1 Dec 2026";
 const MODEL = "claude-opus-5-5";
 const KEY_STORAGE = "plate.apiKey";
@@ -653,6 +653,40 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && $(
 document.querySelector('.tabbar button[data-tab="addTab"]').addEventListener("click", renderHome);
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+
+// ---------- "New version available" banner ----------
+// The home-screen app can stay open in the background for days, so check the live app.js for a newer
+// APP_VERSION when the app comes back to the foreground (and every 30 minutes while it's open).
+const newer = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+let lastCheck = 0;
+async function checkForUpdate(force = false) {
+  if (!force && Date.now() - lastCheck < 60e3) return;
+  lastCheck = Date.now();
+  try {
+    const res = await fetch(`app.js?check=${Date.now()}`, { cache: "no-store" });
+    const live = (await res.text()).match(/APP_VERSION = "([\d.]+)"/)?.[1];
+    if (live && newer(live, APP_VERSION)) showUpdateBar(live);
+  } catch { /* offline: try again later */ }
+}
+function showUpdateBar(v) {
+  let bar = $("updateBar");
+  if (!bar) {
+    bar = document.createElement("button");
+    bar.id = "updateBar";
+    bar.className = "update-bar";
+    document.body.appendChild(bar);
+  }
+  bar.innerHTML = `<span>Version ${v} is available</span><strong>Tap to update</strong>`;
+  bar.onclick = async () => {
+    bar.disabled = true;
+    bar.querySelector("strong").textContent = "Updating…";
+    try { await (await navigator.serviceWorker?.getRegistration())?.update(); } catch {}
+    location.reload();
+  };
+}
+setTimeout(() => checkForUpdate(true), 3000);
+setInterval(() => { if (!document.hidden) checkForUpdate(true); }, 30 * 60e3);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForUpdate(); });
 
 // Version label in Settings, and a one-time notice after an update.
 // Updates only replace the app's files; the key and meals in this phone's storage are never touched.

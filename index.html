@@ -122,6 +122,15 @@
 
         <ul id="itemList" class="items"></ul>
         <button id="addItemBtn" class="text-btn">+ Add something it missed</button>
+        <form id="addItemForm" class="card add-form" hidden>
+          <label>What is it?<input id="addName" type="text" placeholder="e.g. white bread, olive oil, ayran" autocomplete="off" required></label>
+          <label>How much?<input id="addAmount" type="text" placeholder="e.g. 2 slices, 1 tbsp, 150 g, 1 glass" autocomplete="off" required></label>
+          <p id="addStatus" class="add-status" role="status"></p>
+          <div class="row">
+            <button type="button" id="addCancelBtn" class="secondary">Cancel</button>
+            <button type="submit" id="addSubmitBtn" class="primary">Add</button>
+          </div>
+        </form>
 
         <details class="recount">
           <summary>Something it couldn't see? Add a detail and recount</summary>

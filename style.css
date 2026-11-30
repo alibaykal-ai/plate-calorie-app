@@ -207,3 +207,10 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
 .key-status.good { color: #2a7a46; }
 .key-status.bad { color: var(--danger); }
 .error-card p { white-space: pre-line; }
+.add-form { margin: 6px 0 4px; padding: 14px; }
+.add-form label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 10px; }
+.add-form input { display: block; width: 100%; margin-top: 4px; font: inherit; font-size: 16px; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.add-form .row { margin-top: 4px; }
+.add-status { font-size: 14px; color: var(--muted); margin: 0 0 6px; white-space: pre-line; }
+.add-status:empty { display: none; }
+.add-status.bad { color: var(--danger); }

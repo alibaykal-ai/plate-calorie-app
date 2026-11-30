@@ -1,5 +1,5 @@
 // Caches the app shell so it opens instantly and works offline (analysis still needs internet).
-const CACHE = "plate-v8";
+const CACHE = "plate-v9";
 const SHELL = ["./", "index.html", "style.css", "app.js", "store.js", "history.js", "manifest.webmanifest", "vendor/anthropic-sdk.js", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {

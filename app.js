@@ -332,13 +332,53 @@ function scaleItem(it, grams) {
   renderItems();
 }
 
+// Add a missed item: you give the food and amount, Claude fills in grams, calories and macros.
+const ITEM_SCHEMA = SCHEMA.properties.items.items;
 $("addItemBtn").onclick = () => {
-  const name = prompt("What did it miss?");
-  if (!name) return;
-  const kcal = Number(prompt(`About how many calories in the ${name}?`));
-  if (!(kcal >= 0)) return;
-  state.items.push({ name, portion: "added by you", grams: 0, calories: kcal, protein_g: 0, carbs_g: 0, fat_g: 0, confidence: "high" });
-  renderItems();
+  $("addItemForm").hidden = false;
+  $("addItemBtn").hidden = true;
+  $("addStatus").textContent = "";
+  $("addName").focus();
+};
+const closeAddForm = () => {
+  $("addItemForm").reset();
+  $("addItemForm").hidden = true;
+  $("addItemBtn").hidden = false;
+};
+$("addCancelBtn").onclick = closeAddForm;
+
+$("addItemForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const name = $("addName").value.trim(), amount = $("addAmount").value.trim();
+  if (!name || !amount) return;
+  $("addSubmitBtn").disabled = true;
+  $("addStatus").className = "add-status";
+  $("addStatus").textContent = "Working out the calories…";
+  try {
+    const client = new Anthropic({ apiKey: getKey(), dangerouslyAllowBrowser: true });
+    const response = await client.beta.messages.create({
+      model: MODEL,
+      max_tokens: 4000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: "medium", format: { type: "json_schema", schema: ITEM_SCHEMA } },
+      system: `You are a registered dietitian. Give the nutrition for one food at the amount the person states, using standard nutrition references (USDA FoodData Central or equivalent) for that food as usually prepared. Convert household measures to grams (e.g. 1 slice of bread ≈ 30 g, 1 tbsp oil ≈ 13.5 g, 1 glass ≈ 200 ml). Keep the person's own wording for the portion. The meal it belongs to contains: ${state.items.map((i) => i.name).join(", ") || "unknown"}.`,
+      messages: [{ role: "user", content: `Food: ${name}
+Amount: ${amount}` }],
+    });
+    if (response.stop_reason === "refusal") throw new Error("Claude couldn't estimate this item.");
+    const item = JSON.parse(response.content.find((b) => b.type === "text")?.text);
+    item.name = item.name || name;
+    item.portion = amount;
+    state.items.push(item);
+    renderItems();
+    closeAddForm();
+  } catch (err) {
+    $("addStatus").textContent = friendlyError(err);
+    $("addStatus").classList.add("bad");
+  } finally {
+    $("addSubmitBtn").disabled = false;
+  }
 };
 
 $("recountBtn").onclick = () => {
@@ -363,6 +403,7 @@ $("backBtn").onclick = leaveMeal;
 
 function closeMeal() {
   clearInterval(state.timer);
+  closeAddForm();
   Object.assign(state, { photo: null, items: [], note: "", mealType: null });
   showMealView(false);
   renderHome();

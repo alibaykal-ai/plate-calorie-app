@@ -36,30 +36,68 @@ function showMealView(on) {
 
 // ---------- Photo capture ----------
 for (const id of ["photoInput", "libraryInput"]) {
-  $(id).onchange = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    if (!getKey()) { openSettings(); return; }
+  $(id).addEventListener("change", (e) => handlePhoto(e.target, id));
+}
+
+async function handlePhoto(input, id) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  if (!getKey()) { input.value = ""; openSettings(); return; }
+
+  // Switch screens straight away so the tap always visibly does something.
+  $("preview").removeAttribute("src");
+  $("hintInput").value = "";
+  showMealView(true);
+  setPhase("loading");
+  $("loadingTitle").textContent = "Preparing your photo…";
+  $("loadingSub").textContent = "";
+
+  try {
     state.photo = await shrinkToJpeg(file);
     // A photo picked from the library keeps its own time, if it looks plausible (last 14 days).
     const t = file.lastModified;
-    state.photoTime = id === "libraryInput" && t && Date.now() - t < 14 * 864e5 ? t : Date.now();
+    state.photoTime = id === "libraryInput" && t && Date.now() - t < 14 * 864e5 && Date.now() - t > 60e3 ? t : Date.now();
     $("preview").src = "data:image/jpeg;base64," + state.photo;
-    $("hintInput").value = "";
-    showMealView(true);
     analyze();
-  };
+  } catch (err) {
+    console.error(err);
+    $("errorText").textContent = "Couldn't open this photo. Try another one, or take a new photo.";
+    $("errorRetryBtn").onclick = () => leaveMeal();
+    $("errorRetryBtn").textContent = "Back";
+    setPhase("error");
+  } finally {
+    input.value = ""; // allow picking the same photo again
+  }
+}
+
+// Decode with an <img> first: on iPhone this handles HEIC and rotation reliably.
+function loadImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => resolve({ src: img, w: img.naturalWidth, h: img.naturalHeight, done: () => URL.revokeObjectURL(url) });
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("decode failed")); };
+    img.src = url;
+  });
 }
 
 async function shrinkToJpeg(file) {
-  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+  let pic;
+  try {
+    pic = await loadImage(file);
+  } catch {
+    const bmp = await createImageBitmap(file);
+    pic = { src: bmp, w: bmp.width, h: bmp.height, done: () => bmp.close?.() };
+  }
+  const scale = Math.min(1, MAX_SIDE / Math.max(pic.w, pic.h));
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bmp.width * scale);
-  canvas.height = Math.round(bmp.height * scale);
-  canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/jpeg", 0.88).split(",")[1];
+  canvas.width = Math.round(pic.w * scale);
+  canvas.height = Math.round(pic.h * scale);
+  canvas.getContext("2d").drawImage(pic.src, 0, 0, canvas.width, canvas.height);
+  pic.done();
+  const data = canvas.toDataURL("image/jpeg", 0.88).split(",")[1];
+  if (!data || data.length < 1000) throw new Error("empty image");
+  return data;
 }
 
 // ---------- Analysis ----------
@@ -155,6 +193,7 @@ async function analyze(hint = "") {
   } catch (err) {
     if (err instanceof Anthropic.APIUserAbortError || err?.name === "AbortError") return;
     $("errorText").textContent = friendlyError(err);
+    $("errorRetryBtn").textContent = "Try again";
     $("errorRetryBtn").onclick = () => analyze(hint);
     setPhase("error");
   } finally {

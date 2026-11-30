@@ -1,5 +1,5 @@
 // Caches the app shell so it opens instantly and works offline (analysis still needs internet).
-const CACHE = "calorie-counter-v2.4";
+const CACHE = "calorie-counter-v2.5";
 const SHELL = ["./", "index.html", "style.css", "app.js", "store.js", "history.js", "sync.js", "manifest.webmanifest", "vendor/anthropic-sdk.js", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -17,7 +17,9 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    // GitHub Pages lets browsers cache files for 10 minutes; "no-cache" asks the server every time,
+    // so a new version shows up on the next launch instead of up to 10 minutes later.
+    fetch(e.request.url, { cache: "no-cache" })
       .then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return res; })
       .catch(() => caches.match(e.request))
   );

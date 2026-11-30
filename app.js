@@ -3,8 +3,9 @@
 import Anthropic from "./vendor/anthropic-sdk.js";
 import { addMeal, deleteMeal, mealsForDay } from "./store.js";
 import "./history.js";
+import "./sync.js";
 
-export const APP_VERSION = "1.9";
+export const APP_VERSION = "2.0";
 const VERSION_DATE = "30 Nov 2026";
 const MODEL = "claude-opus-5-5";
 const KEY_STORAGE = "plate.apiKey";
@@ -495,6 +496,8 @@ if (seen && seen !== APP_VERSION) toast(`Updated to v${APP_VERSION}`);
 localStorage.setItem("plate.version", APP_VERSION);
 // Ask the phone to keep this app's storage even when space is low.
 navigator.storage?.persist?.();
+
+window.addEventListener("plate:restored", () => { renderHome(); toast("Meals restored from your backup"); });
 
 function toast(msg) {
   const t = document.createElement("div");

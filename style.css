@@ -237,3 +237,6 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
 .version { text-align: center; color: var(--muted); font-size: 12px; margin: 14px 0 0; }
 .toast { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 20px; font-size: 14px; font-weight: 600; z-index: 10; transition: opacity .5s; }
 .toast.out { opacity: 0; }
+.sync-box input[type=password], .sync-box input[type=text] { margin-bottom: 8px; }
+.chk { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); margin: 2px 0 10px; }
+.chk input { width: 20px; height: 20px; }

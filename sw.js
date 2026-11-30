@@ -1,6 +1,6 @@
 // Caches the app shell so it opens instantly and works offline (analysis still needs internet).
-const CACHE = "calorie-counter-v1.9";
-const SHELL = ["./", "index.html", "style.css", "app.js", "store.js", "history.js", "manifest.webmanifest", "vendor/anthropic-sdk.js", "icon-180.png", "icon-192.png", "icon-512.png"];
+const CACHE = "calorie-counter-v2.0";
+const SHELL = ["./", "index.html", "style.css", "app.js", "store.js", "history.js", "sync.js", "manifest.webmanifest", "vendor/anthropic-sdk.js", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));

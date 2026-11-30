@@ -1,12 +1,12 @@
 // Calorie Counter: photo calorie counter (personal web app).
 // Talks to the Claude API straight from the phone, using the user's own key.
 import Anthropic from "./vendor/anthropic-sdk.js";
-import { addMeal, deleteMeal, mealsForDay } from "./store.js";
+import { addMeal, deleteMeal, putMeal, mealsForDay, allMeals } from "./store.js";
 import "./history.js";
 import "./sync.js";
 
-export const APP_VERSION = "2.5";
-const VERSION_DATE = "30 Nov 2026";
+export const APP_VERSION = "2.6";
+const VERSION_DATE = "1 Dec 2026";
 const MODEL = "claude-opus-5-5";
 const KEY_STORAGE = "plate.apiKey";
 const TARGET_KEY = "plate.target";
@@ -15,20 +15,43 @@ const MAX_SIDE = 1568; // long edge sent to Claude; larger adds cost, not accura
 const $ = (id) => document.getElementById(id);
 const round = (n) => Math.round(n);
 const fmt = (n) => round(n).toLocaleString();
-const state = { photo: null, photoTime: null, items: [], note: "", mealType: null, abort: null, timer: null };
+const state = { photo: null, thumb: null, text: "", photoTime: null, items: [], note: "", mealType: null, abort: null, timer: null, editId: null, base: null };
+const PROTEIN_KEY = "plate.proteinTarget";
+const HEALTH_KEY = "plate.healthShortcut";
+const USAGE_KEY = "plate.usage";
+const getProteinTarget = () => Number(localStorage.getItem(PROTEIN_KEY)) || 0;
 
 // ---------- Settings ----------
 const getKey = () => localStorage.getItem(KEY_STORAGE) || "";
 const getTarget = () => Number(localStorage.getItem(TARGET_KEY)) || 0;
-const openSettings = () => { $("keyInput").value = getKey(); $("settingsDlg").showModal(); };
+const openSettings = () => {
+  $("keyInput").value = getKey();
+  $("proteinInput").value = getProteinTarget() || "";
+  $("healthChk").checked = !!localStorage.getItem(HEALTH_KEY);
+  renderUsage();
+  $("settingsDlg").showModal();
+};
 $("settingsBtn").addEventListener("click", openSettings);
 $("keyCardBtn").onclick = () => { $("targetInput").value = getTarget() || ""; openSettings(); };
 $("saveKeyBtn").addEventListener("click", () => {
   localStorage.setItem(KEY_STORAGE, $("keyInput").value.trim());
+  localStorage.setItem(PROTEIN_KEY, String(Number($("proteinInput").value) || ""));
+  if ($("healthChk").checked) localStorage.setItem(HEALTH_KEY, HEALTH_SHORTCUT); else localStorage.removeItem(HEALTH_KEY);
   setTimeout(renderHome, 0); // history.js saves the target in the same click
 });
 
 // ---------- Views ----------
+// mode: "photo" | "describe" | "edit" | "again"
+function openMeal(mode) {
+  state.mode = mode;
+  $("mealTitle").textContent = mode === "edit" ? "Edit meal" : mode === "again" ? "Log again" : "New meal";
+  $("photoFrame").hidden = mode !== "photo";
+  $("describeBox").hidden = mode !== "describe";
+  $("hintInput").value = "";
+  $("favChk").checked = false;
+  showMealView(true);
+}
+
 function showMealView(on) {
   $("homeView").hidden = on;
   $("mealView").hidden = !on;
@@ -49,14 +72,13 @@ async function handlePhoto(input, id) {
 
   // Switch screens straight away so the tap always visibly does something.
   $("preview").removeAttribute("src");
-  $("hintInput").value = "";
-  showMealView(true);
+  openMeal("photo");
   setPhase("loading");
   $("loadingTitle").textContent = "Preparing your photo…";
   $("loadingSub").textContent = "";
 
   try {
-    state.photo = await shrinkToJpeg(file);
+    ({ data: state.photo, thumb: state.thumb } = await shrinkToJpeg(file));
     // A photo picked from the library keeps its own time, if it looks plausible (last 14 days).
     const t = file.lastModified;
     state.photoTime = id === "libraryInput" && t && Date.now() - t < 14 * 864e5 && Date.now() - t > 60e3 ? t : Date.now();
@@ -97,11 +119,34 @@ async function shrinkToJpeg(file) {
   canvas.width = Math.round(pic.w * scale);
   canvas.height = Math.round(pic.h * scale);
   canvas.getContext("2d").drawImage(pic.src, 0, 0, canvas.width, canvas.height);
+  // Small square thumbnail for the meal list (a few KB, so it fits in the backup).
+  const T = 120, side = Math.min(pic.w, pic.h);
+  const tc = document.createElement("canvas");
+  tc.width = tc.height = T;
+  tc.getContext("2d").drawImage(pic.src, (pic.w - side) / 2, (pic.h - side) / 2, side, side, 0, 0, T, T);
   pic.done();
   const data = canvas.toDataURL("image/jpeg", 0.88).split(",")[1];
   if (!data || data.length < 1000) throw new Error("empty image");
-  return data;
+  return { data, thumb: tc.toDataURL("image/jpeg", 0.7) };
 }
+
+// ---------- Describe a meal (no photo) ----------
+$("typeMealBtn").onclick = () => {
+  if (!getKey()) { openSettings(); return; }
+  Object.assign(state, { photo: null, thumb: null, text: "", items: [], note: "", mealType: null, editId: null, base: null, photoTime: Date.now() });
+  openMeal("describe");
+  setPhase("describe");
+  $("describeInput").value = "";
+  $("describeInput").focus();
+};
+$("describeBtn").onclick = () => {
+  const text = $("describeInput").value.trim();
+  if (!text) { $("describeInput").focus(); return; }
+  state.text = text;
+  state.photoTime = Date.now();
+  $("describeBox").hidden = true;
+  analyze();
+};
 
 // ---------- Analysis ----------
 const SYSTEM = `You are a registered dietitian estimating the nutrition of a meal from one photo.
@@ -116,6 +161,20 @@ For each distinct food or drink you can see:
 
 If the person adds a note, trust it over what the photo suggests.
 If the photo shows no food, return an empty items list and say so in the note.
+Keep the note to one or two short sentences: the main source of uncertainty, or nothing to flag.`;
+
+const TEXT_SYSTEM = `You are a registered dietitian estimating the nutrition of a meal from the person's own description (typed or dictated, so expect loose wording and speech-to-text slips).
+Work carefully, because the person relies on these numbers to track their intake.
+
+For each food or drink mentioned:
+- Name it specifically but briefly, in at most about 40 characters. Put extra detail in the portion text, not the name.
+- If an amount is given, use it, converting household measures to grams (1 slice of bread ≈ 30 g, 1 tbsp oil ≈ 13.5 g, 1 glass ≈ 200 ml). If not, assume a typical adult portion and say so in the portion text.
+- Include what the description implies even if not listed separately, such as butter for "fried in butter" or sugar in "tea with 1 sugar".
+- Base calories and macros on standard nutrition references (USDA FoodData Central or equivalent) for that food as prepared.
+- Rate your confidence: "high" if food and amount are clear, "medium" if one is guessed, "low" if both are.
+
+If the person adds a note, trust it.
+If the text describes no food, return an empty items list and say so in the note.
 Keep the note to one or two short sentences: the main source of uncertainty, or nothing to flag.`;
 
 const SCHEMA = {
@@ -147,6 +206,7 @@ const SCHEMA = {
 
 function setPhase(phase) {
   // phase: "loading" | "error" | "review"
+  // phase "describe" shows only the text box.
   $("loadingBox").hidden = phase !== "loading";
   $("photoFrame").classList.toggle("scanning", phase === "loading");
   $("errorBox").hidden = phase !== "error";
@@ -157,7 +217,7 @@ function setPhase(phase) {
 
 async function analyze(hint = "") {
   setPhase("loading");
-  $("loadingTitle").textContent = hint ? "Recounting with your note…" : "Looking at your plate…";
+  $("loadingTitle").textContent = hint ? "Recounting with your note…" : state.photo ? "Looking at your plate…" : "Reading your meal…";
   const started = Date.now();
   clearInterval(state.timer);
   $("loadingSub").textContent = "Usually 20–40 seconds";
@@ -168,6 +228,12 @@ async function analyze(hint = "") {
   state.abort = new AbortController();
 
   try {
+    // Without a photo (described, edited or logged again), Claude works from the text.
+    const text = state.items.length ? state.items.map((i) => `${i.name} (${i.portion})`).join("; ") : state.text;
+    const content = state.photo
+      ? [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: state.photo } },
+         { type: "text", text: hint ? `Note from me: ${hint}` : "Estimate this meal." }]
+      : [{ type: "text", text: `What I ate: ${text}${hint ? `\n\nNote from me: ${hint}` : ""}` }];
     const client = new Anthropic({ apiKey: getKey(), dangerouslyAllowBrowser: true });
     const response = await client.beta.messages.create({
       model: MODEL,
@@ -175,15 +241,10 @@ async function analyze(hint = "") {
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       output_config: { effort: "high", format: { type: "json_schema", schema: SCHEMA } },
-      system: SYSTEM,
-      messages: [{
-        role: "user",
-        content: [
-          { type: "image", source: { type: "base64", media_type: "image/jpeg", data: state.photo } },
-          { type: "text", text: hint ? `Note from me: ${hint}` : "Estimate this meal." },
-        ],
-      }],
+      system: state.photo ? SYSTEM : TEXT_SYSTEM,
+      messages: [{ role: "user", content }],
     }, { signal: state.abort.signal });
+    recordUsage(response);
 
     if (response.stop_reason === "refusal") throw new Error("Claude declined to analyse this photo. Try another one.");
     if (response.stop_reason === "max_tokens") throw new Error("The answer was cut off. Please try again.");
@@ -191,7 +252,7 @@ async function analyze(hint = "") {
 
     state.items = data.items;
     state.note = data.note;
-    if (!state.items.length) throw new Error(data.note || "No food found in this photo.");
+    if (!state.items.length) throw new Error(data.note || (state.photo ? "No food found in this photo." : "Couldn't find any food in that description."));
     showReview();
   } catch (err) {
     if (err instanceof Anthropic.APIUserAbortError || err?.name === "AbortError") return;
@@ -258,6 +319,7 @@ function showReview() {
   selectMealType(state.mealType || guessMealType(state.photoTime));
   $("resultNote").textContent = state.note;
   $("resultNote").hidden = !state.note;
+  $("errorRetryBtn").textContent = "Try again";
   renderItems();
   setPhase("review");
 }
@@ -374,6 +436,7 @@ $("addItemForm").onsubmit = async (e) => {
 Amount: ${amount}` }],
     });
     if (response.stop_reason === "refusal") throw new Error("Claude couldn't estimate this item.");
+    recordUsage(response);
     const item = JSON.parse(response.content.find((b) => b.type === "text")?.text);
     item.name = item.name || name;
     item.portion = amount;
@@ -396,12 +459,18 @@ $("recountBtn").onclick = () => {
 
 $("saveBtn").onclick = async () => {
   const t = totals(state.items);
-  await addMeal({ time: state.photoTime, mealType: state.mealType, items: state.items, note: state.note, ...t });
+  const meal = { ...(state.base || {}), time: state.photoTime, mealType: state.mealType, items: state.items, note: state.note, fav: $("favChk").checked, ...t };
+  if (state.thumb) meal.thumb = state.thumb;
+  if (state.text) meal.text = state.text;
+  const isNew = !state.editId;
+  if (isNew) { delete meal.id; await addMeal(meal); } else await putMeal(meal);
   closeMeal();
+  if (isNew) sendToHealth(meal);
+  else toast("Meal updated");
 };
 
 function leaveMeal() {
-  if (!$("reviewBox").hidden && !confirm("Discard this meal?")) return;
+  if (!$("reviewBox").hidden && !confirm(state.editId ? "Discard your changes?" : "Discard this meal?")) return;
   state.abort?.abort();
   closeMeal();
 }
@@ -411,9 +480,91 @@ $("backBtn").onclick = leaveMeal;
 function closeMeal() {
   clearInterval(state.timer);
   closeAddForm();
-  Object.assign(state, { photo: null, items: [], note: "", mealType: null });
+  Object.assign(state, { photo: null, thumb: null, text: "", items: [], note: "", mealType: null, editId: null, base: null });
   showMealView(false);
   renderHome();
+}
+
+// ---------- Edit a saved meal / log it again ----------
+const copyItems = (items) => items.map((i) => ({ ...i }));
+
+export function editMeal(m) {
+  Object.assign(state, { photo: null, thumb: null, text: m.text || "", items: copyItems(m.items), note: m.note || "", mealType: m.mealType, editId: m.id, base: m, photoTime: m.time });
+  openMeal("edit");
+  $("favChk").checked = !!m.fav;
+  showReview();
+}
+
+function logAgain(m) {
+  const now = Date.now();
+  Object.assign(state, { photo: null, thumb: m.thumb || null, text: m.text || "", items: copyItems(m.items), note: "", mealType: guessMealType(now), editId: null, base: null, photoTime: now });
+  openMeal("again");
+  showReview();
+}
+
+// Opened from the History tab.
+window.addEventListener("plate:edit", (e) => {
+  document.querySelector('.tabbar button[data-tab="addTab"]').click();
+  editMeal(e.detail);
+});
+
+// ---------- Favorites ----------
+const mealTitle = (m) => m.items.map((i) => i.name).slice(0, 2).join(" + ") + (m.items.length > 2 ? ` +${m.items.length - 2}` : "");
+const favKey = (m) => m.items.map((i) => i.name.toLowerCase()).sort().join("|");
+
+async function renderFavorites() {
+  const seen = new Map();
+  for (const m of (await allMeals()).filter((m) => m.fav).sort((a, b) => b.time - a.time)) {
+    if (!seen.has(favKey(m))) seen.set(favKey(m), m);
+  }
+  const box = $("favList");
+  box.innerHTML = "";
+  $("favBox").hidden = !seen.size;
+  for (const m of seen.values()) {
+    const chip = document.createElement("div");
+    chip.className = "fav";
+    chip.innerHTML = `<button class="fav-main"><span class="fav-name"></span><span class="fav-kcal">${fmt(m.calories)} kcal</span></button><button class="fav-x" aria-label="Remove from favorites"><svg><use href="#i-close"/></svg></button>`;
+    chip.querySelector(".fav-name").textContent = mealTitle(m);
+    chip.querySelector(".fav-main").onclick = () => logAgain(m);
+    chip.querySelector(".fav-x").onclick = async () => {
+      if (!confirm(`Remove "${mealTitle(m)}" from favorites?`)) return;
+      for (const x of (await allMeals()).filter((x) => x.fav && favKey(x) === favKey(m))) await putMeal({ ...x, fav: false });
+      renderHome();
+    };
+    box.appendChild(chip);
+  }
+}
+
+// ---------- Apple Health (through an iPhone Shortcut) ----------
+// A web app can't write to Apple Health, so after saving it hands the numbers to a Shortcut that does.
+const HEALTH_SHORTCUT = "Calorie Counter to Health";
+function sendToHealth(m) {
+  const name = localStorage.getItem(HEALTH_KEY);
+  if (!name) return;
+  const payload = JSON.stringify({ kcal: round(m.calories), protein: round(m.protein_g), carbs: round(m.carbs_g), fat: round(m.fat_g), meal: m.mealType || "Meal" });
+  location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(name)}&input=text&text=${encodeURIComponent(payload)}`;
+}
+
+// ---------- API cost tracker ----------
+// Estimated from the token counts Claude returns, at Claude Opus 5.5 prices ($4 in / $20 out per million tokens).
+const PRICE_IN = 4 / 1e6, PRICE_OUT = 20 / 1e6;
+const monthKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+const readUsage = () => { try { return JSON.parse(localStorage.getItem(USAGE_KEY)) || {}; } catch { return {}; } };
+function recordUsage(response) {
+  const u = response?.usage;
+  if (!u) return;
+  const cost = ((u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) * 1.25 + (u.cache_read_input_tokens || 0) * 0.05) * PRICE_IN + (u.output_tokens || 0) * PRICE_OUT;
+  const all = readUsage();
+  const k = monthKey();
+  all[k] = { usd: (all[k]?.usd || 0) + cost, calls: (all[k]?.calls || 0) + 1 };
+  localStorage.setItem(USAGE_KEY, JSON.stringify(all));
+}
+function renderUsage() {
+  const all = readUsage();
+  const now = new Date();
+  const last = monthKey(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+  const line = (u) => `$${(u?.usd || 0).toFixed(2)} (${u?.calls || 0} ${u?.calls === 1 ? "request" : "requests"})`;
+  $("usageText").textContent = `This month: about ${line(all[monthKey()])}` + (all[last] ? `. Last month: ${line(all[last])}` : "") + ".";
 }
 
 // ---------- Home (today) ----------
@@ -443,8 +594,12 @@ async function renderHome() {
     ring.style.strokeDashoffset = C * (t.calories ? 0 : 1);
     ring.classList.remove("over");
   }
+  const pt = getProteinTarget();
   $("macroBars").innerHTML = [["Protein", t.protein_g], ["Carbs", t.carbs_g], ["Fat", t.fat_g]]
-    .map(([k, v]) => `<div class="macro"><span>${k}</span><strong>${round(v)} g</strong></div>`).join("");
+    .map(([k, v]) => k === "Protein" && pt
+      ? `<div class="macro protein-goal"><span>${k}</span><strong>${round(v)} g</strong><em class="of">of ${fmt(pt)} g</em><div class="pbar"><i style="width:${Math.min(100, (v / pt) * 100)}%"></i></div></div>`
+      : `<div class="macro"><span>${k}</span><strong>${round(v)} g</strong></div>`).join("");
+  renderFavorites();
 
   const list = $("todayList");
   list.innerHTML = "";
@@ -457,12 +612,20 @@ async function renderHome() {
     const det = document.createElement("details");
     const time = new Date(m.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     det.innerHTML = `<summary>
-        <div><div class="meal-type"></div><div class="meal-items"></div></div>
+        ${m.thumb ? '<img class="thumb" alt="">' : '<span class="thumb thumb-none" aria-hidden="true">✎</span>'}
+        <div class="meal-main"><div class="meal-type"></div><div class="meal-items"></div></div>
         <div class="meal-kcal">${fmt(m.calories)}<small> kcal</small></div>
       </summary>
       <ul class="meal-detail"></ul>
-      <button class="text-btn danger">Delete meal</button>`;
-    det.querySelector(".meal-type").textContent = `${m.mealType || "Meal"} · ${time}`;
+      <div class="meal-actions">
+        <button class="text-btn edit">Edit</button>
+        <button class="text-btn again">Log again</button>
+        <button class="text-btn danger">Delete</button>
+      </div>`;
+    if (m.thumb) det.querySelector("img.thumb").src = m.thumb;
+    det.querySelector(".edit").onclick = () => editMeal(m);
+    det.querySelector(".again").onclick = () => logAgain(m);
+    det.querySelector(".meal-type").textContent = `${m.fav ? "★ " : ""}${m.mealType || "Meal"} · ${time}`;
     det.querySelector(".meal-items").textContent = m.items.map((i) => i.name).join(", ");
     const ul = det.querySelector(".meal-detail");
     for (const it of m.items) {

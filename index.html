@@ -71,6 +71,13 @@
         </label>
       </div>
 
+      <button id="typeMealBtn" class="text-btn type-btn">✎ Describe a meal instead (no photo)</button>
+
+      <div id="favBox" hidden>
+        <h2>Favorites</h2>
+        <div id="favList" class="fav-list"></div>
+      </div>
+
       <h2>Meals</h2>
       <ul id="todayList" class="meals"></ul>
     </section>
@@ -79,13 +86,20 @@
     <section id="mealView" hidden>
       <header class="top sub">
         <button id="backBtn" class="icon-btn" aria-label="Discard and go back"><svg><use href="#i-back"/></svg></button>
-        <h1 class="h-sub">New meal</h1>
+        <h1 class="h-sub" id="mealTitle">New meal</h1>
         <span class="icon-btn-spacer"></span>
       </header>
 
       <div class="photo-frame" id="photoFrame">
         <img id="preview" alt="Your meal photo">
         <div class="scan" id="scan"><div class="scan-line"></div></div>
+      </div>
+
+      <div id="describeBox" class="card describe" hidden>
+        <label for="describeInput">What did you eat?</label>
+        <textarea id="describeInput" rows="4" autocomplete="off" placeholder="e.g. 2 fried eggs, 1 slice of white bread with butter, tea with 1 sugar"></textarea>
+        <p class="muted small">Include amounts if you know them. Tip: tap the 🎤 on the keyboard to dictate.</p>
+        <button id="describeBtn" class="primary">Count calories</button>
       </div>
 
       <div id="loadingBox" class="loading" role="status">
@@ -117,6 +131,7 @@
         <label class="when">When
           <input id="mealTime" type="datetime-local">
         </label>
+        <label class="chk fav-chk"><input type="checkbox" id="favChk"> ★ Save as a favorite</label>
 
         <p class="note" id="resultNote"></p>
 
@@ -199,6 +214,20 @@
         <span>Daily calorie target (optional)</span>
         <input id="targetInput" type="number" inputmode="numeric" min="0" placeholder="e.g. 2000">
       </label>
+      <label class="field">
+        <span>Daily protein goal in grams (optional)</span>
+        <input id="proteinInput" type="number" inputmode="numeric" min="0" placeholder="e.g. 120">
+      </label>
+      <div class="field">
+        <span>Apple Health</span>
+        <label class="chk"><input id="healthChk" type="checkbox"> Send each new meal to Apple Health</label>
+        <p class="muted small">Needs a one-time Shortcut called “Calorie Counter to Health” on this iPhone. After you save a meal, the Shortcuts app opens briefly and logs calories, protein, carbs and fat.</p>
+      </div>
+      <div class="field">
+        <span>API cost</span>
+        <p id="usageText" class="usage"></p>
+        <p class="muted small">An estimate from the tokens each request used. Your Anthropic console has the exact bill.</p>
+      </div>
       <div class="field sync-box">
         <span>Automatic backup to GitHub</span>
         <input id="ghTokenInput" type="password" autocomplete="off" placeholder="GitHub token (github_pat_…)">

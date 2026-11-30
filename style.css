@@ -95,7 +95,7 @@ button:disabled { opacity: .45; }
 .meal-kcal small, .item-kcal small, .total-value small { font-size: .6em; font-weight: 500; color: var(--muted); }
 .meal-detail { list-style: none; margin: 0; padding: 0 14px; border-top: 1px solid var(--line); }
 .meal-detail li { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; font-size: 14px; color: var(--muted); }
-.meals .danger { padding: 6px 14px 12px; }
+.meal-actions { display: flex; gap: 18px; padding: 2px 14px 6px; }
 .empty-meals { color: var(--muted); text-align: center; padding: 22px 12px; background: none !important; border: 1px dashed var(--line) !important; }
 
 /* Meal view */
@@ -195,7 +195,9 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
 .days summary { display: flex; justify-content: space-between; padding: 12px 0; cursor: pointer; list-style: none; }
 .days summary::-webkit-details-marker { display: none; }
 .days .meal { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); padding: 4px 0 4px 12px; }
-.days .meal button { background: none; color: var(--danger); padding: 4px 6px; font-size: 13px; }
+.days .meal button { background: none; color: var(--blue); padding: 4px 6px; font-size: 13px; }
+.days .meal button.del { color: var(--danger); }
+.days .meal .meal-desc { flex: 1; min-width: 0; }
 .pick-btn { display: block; text-align: center; cursor: pointer; margin-top: 6px; }
 
 .photo-frame.compact { aspect-ratio: auto; height: 170px; }
@@ -241,3 +243,27 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
 .chk { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); margin: 2px 0 10px; }
 .chk input { width: 20px; height: 20px; }
 @media (prefers-color-scheme: dark) { .ring-bg { stroke: #3d5a80; } }
+
+/* v2.6: thumbnails, favorites, describe, protein goal, cost */
+.thumb { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; flex: none; }
+.thumb-none { display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-size: 20px; }
+.thumb.sm { width: 32px; height: 32px; border-radius: 7px; }
+.meal-main { flex: 1; min-width: 0; }
+.type-btn { display: block; width: 100%; text-align: center; margin: 2px 0 4px; }
+.fav-list { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+.fav { display: flex; align-items: stretch; flex: none; max-width: 75%; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+.fav-main { background: none; text-align: left; padding: 10px 4px 10px 12px; min-width: 0; color: var(--ink); }
+.fav-name { display: block; font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fav-kcal { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.fav-x { background: none; color: var(--muted); width: 36px; padding: 0; display: grid; place-items: center; }
+.fav-x svg { width: 14px; height: 14px; }
+.fav-chk { margin-top: 10px; }
+.describe { margin-top: 8px; }
+.describe label { display: block; font-weight: 600; margin-bottom: 8px; }
+.describe textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 17px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); resize: vertical; }
+.describe .primary { width: 100%; margin-top: 6px; }
+.protein-goal { background: var(--blue-soft); }
+.pbar { height: 4px; border-radius: 2px; background: rgba(127,127,127,.25); margin: 4px 6px 0; overflow: hidden; }
+.pbar i { display: block; height: 100%; background: var(--blue); border-radius: 2px; }
+.usage { margin: 4px 0; font-weight: 600; }
+.macro .of { display: block; font-style: normal; font-size: 11px; color: var(--muted); }

@@ -28,6 +28,7 @@ async function tx(mode, fn) {
 const changed = (r) => { window.dispatchEvent(new Event("plate:changed")); return r; };
 export const addMeal = (meal) => tx("readwrite", (s) => s.add(meal)).then(changed);
 export const deleteMeal = (id) => tx("readwrite", (s) => s.delete(id)).then(changed);
+export const putMeal = (meal) => tx("readwrite", (s) => s.put(meal)).then(changed);
 
 export function mealsBetween(from, to) {
   return tx("readonly", (s) => s.index("time").getAll(IDBKeyRange.bound(from.getTime(), to.getTime(), false, true)));

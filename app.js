@@ -201,14 +201,42 @@ async function analyze(hint = "") {
   }
 }
 
-function friendlyError(err) {
-  if (err instanceof Anthropic.AuthenticationError) return "The API key was not accepted. Check it in Settings.";
-  if (err instanceof Anthropic.PermissionDeniedError) return "This API key isn't allowed to use this model.";
-  if (err instanceof Anthropic.RateLimitError) return "Too many requests or out of credit. Check Billing in the Anthropic console.";
-  if (err instanceof Anthropic.APIConnectionError) return "Couldn't reach Claude. Check your internet connection.";
-  if (err instanceof Anthropic.APIError) return `Claude returned an error (${err.status}). Please try again.`;
-  return err.message || "Something went wrong.";
+function apiMessage(err) {
+  return err?.error?.error?.message || err?.error?.message || "";
 }
+
+function friendlyError(err) {
+  const detail = apiMessage(err);
+  const tail = detail ? `\n\nDetails from Anthropic (${err.status}): ${detail}` : "";
+  if (/credit balance/i.test(detail)) return "Your Anthropic account has no credit. Add credit under Billing in the Anthropic console." + tail;
+  if (err instanceof Anthropic.AuthenticationError) return "The API key was not accepted. Open Settings, paste the full key again and tap Test key." + tail;
+  if (err instanceof Anthropic.PermissionDeniedError) return "This API key isn't allowed to use this model." + tail;
+  if (err instanceof Anthropic.NotFoundError) return "The model wasn't found for this key." + tail;
+  if (err instanceof Anthropic.RateLimitError) return "Too many requests right now. Wait a minute and try again." + tail;
+  if (err instanceof Anthropic.APIConnectionError) return "Couldn't reach Claude. Check your internet connection.";
+  if (err instanceof Anthropic.APIError) return `Claude returned an error (${err.status}).` + tail;
+  return err?.message || "Something went wrong.";
+}
+
+// Settings: check the key without analysing a photo (no tokens used).
+$("testKeyBtn").onclick = async () => {
+  const key = $("keyInput").value.trim();
+  const out = $("keyStatus");
+  out.className = "key-status";
+  if (!key) { out.textContent = "Paste your key first."; return; }
+  if (!key.startsWith("sk-ant-")) { out.textContent = "That doesn't look like a full Anthropic key. It should start with sk-ant-"; out.classList.add("bad"); return; }
+  if (key.includes("...") || key.includes("…")) { out.textContent = "This looks like the shortened key shown in the console list. You need the full key, which is only shown once when the key is created."; out.classList.add("bad"); return; }
+  out.textContent = "Checking…";
+  try {
+    const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true, maxRetries: 0 });
+    await client.models.retrieve(MODEL);
+    out.textContent = `✓ Key works (${key.length} characters).`;
+    out.classList.add("good");
+  } catch (err) {
+    out.textContent = friendlyError(err);
+    out.classList.add("bad");
+  }
+};
 
 // ---------- Review ----------
 function guessMealType(time) {

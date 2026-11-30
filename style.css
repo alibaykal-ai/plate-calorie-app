@@ -202,3 +202,8 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
 
 .tile { background: var(--card); }
 .chips button { background: var(--card); }
+.key-status { font-size: 14px; white-space: pre-line; margin: 8px 0 0; }
+.key-status:empty { display: none; }
+.key-status.good { color: #2a7a46; }
+.key-status.bad { color: var(--danger); }
+.error-card p { white-space: pre-line; }

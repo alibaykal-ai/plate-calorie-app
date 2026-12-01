@@ -5,7 +5,7 @@ import { addMeal, deleteMeal, putMeal, mealsForDay, allMeals } from "./store.js"
 import "./history.js";
 import "./sync.js";
 
-export const APP_VERSION = "2.10";
+export const APP_VERSION = "2.11";
 const VERSION_DATE = "1 Dec 2026";
 const MODEL = "claude-opus-5-5";
 const KEY_STORAGE = "plate.apiKey";
@@ -57,7 +57,7 @@ function showMealView(on) {
   $("mealView").hidden = !on;
   $("tabbar").hidden = on;
   document.body.classList.toggle("meal-mode", on);
-  window.scrollTo(0, 0);
+  document.getElementById("scroller").scrollTo(0, 0);
 }
 
 // ---------- Photo capture ----------
@@ -651,6 +651,12 @@ async function renderHome() {
 // Refresh "today" when the app comes back to the foreground (e.g. the next morning).
 document.addEventListener("visibilitychange", () => { if (!document.hidden && $("mealView").hidden) renderHome(); });
 document.querySelector('.tabbar button[data-tab="addTab"]').addEventListener("click", renderHome);
+
+// iOS sometimes leaves the page nudged up after the keyboard or photo picker closes; put it back.
+const unshift = () => { if (window.scrollY || document.documentElement.scrollTop) window.scrollTo(0, 0); };
+document.addEventListener("focusout", () => setTimeout(unshift, 100));
+window.visualViewport?.addEventListener("resize", () => setTimeout(unshift, 100));
+window.addEventListener("pageshow", unshift);
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 

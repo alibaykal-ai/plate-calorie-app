@@ -26,6 +26,8 @@
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
 
+  <!-- Only this area scrolls. The page itself never does, so iOS can't shift the bottom bars. -->
+  <main id="scroller">
   <!-- ================= HOME ================= -->
   <div id="addTab">
     <section id="homeView">
@@ -193,6 +195,7 @@
     <h2>Days</h2>
     <ul id="dayList" class="days"></ul>
   </div>
+  </main>
 
   <nav class="tabbar" id="tabbar">
     <button data-tab="addTab" class="on"><svg><use href="#i-home"/></svg><span>Today</span></button>

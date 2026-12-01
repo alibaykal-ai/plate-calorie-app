@@ -14,7 +14,7 @@ document.querySelectorAll(".tabbar button[data-tab]").forEach((b) => {
     $("addTab").hidden = b.dataset.tab !== "addTab";
     $("historyTab").hidden = b.dataset.tab !== "historyTab";
     if (b.dataset.tab === "historyTab") render();
-    window.scrollTo(0, 0);
+    document.getElementById("scroller").scrollTo(0, 0);
   };
 });
 document.querySelectorAll("#rangeSeg button").forEach((b) => {

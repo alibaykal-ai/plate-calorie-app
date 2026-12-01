@@ -278,3 +278,11 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
 .update-bar strong { white-space: nowrap; }
 body.meal-mode .update-bar { display: none; }
 @media (prefers-color-scheme: dark) { .update-bar { color: #10233b; } }
+/* Meal totals: kcal with protein / carbs / fat grams underneath */
+.meal-total { text-align: right; flex: none; }
+.meal-macros { display: flex; justify-content: flex-start; gap: 7px; margin-top: 3px; font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.meal-macros span { display: inline-flex; align-items: center; gap: 3px; }
+.meal-macros .sw { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.meal-macros .sw-protein { background: var(--m-protein); }
+.meal-macros .sw-carbs { background: var(--m-carbs); }
+.meal-macros .sw-fat { background: var(--m-fat); }

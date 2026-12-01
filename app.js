@@ -5,7 +5,7 @@ import { addMeal, deleteMeal, putMeal, mealsForDay, allMeals } from "./store.js"
 import "./history.js";
 import "./sync.js";
 
-export const APP_VERSION = "2.9";
+export const APP_VERSION = "2.10";
 const VERSION_DATE = "1 Dec 2026";
 const MODEL = "claude-opus-5-5";
 const KEY_STORAGE = "plate.apiKey";
@@ -616,7 +616,7 @@ async function renderHome() {
     const time = new Date(m.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     det.innerHTML = `<summary>
         ${m.thumb ? '<img class="thumb" alt="">' : '<span class="thumb thumb-none" aria-hidden="true">✎</span>'}
-        <div class="meal-main"><div class="meal-type"></div><div class="meal-items"></div></div>
+        <div class="meal-main"><div class="meal-type"></div><div class="meal-items"></div><div class="meal-macros" aria-label="Protein ${round(m.protein_g || 0)} grams, carbs ${round(m.carbs_g || 0)} grams, fat ${round(m.fat_g || 0)} grams"><span><i class="sw sw-protein"></i>P ${round(m.protein_g || 0)} g</span><span><i class="sw sw-carbs"></i>C ${round(m.carbs_g || 0)} g</span><span><i class="sw sw-fat"></i>F ${round(m.fat_g || 0)} g</span></div></div>
         <div class="meal-kcal">${fmt(m.calories)}<small> kcal</small></div>
       </summary>
       <ul class="meal-detail"></ul>

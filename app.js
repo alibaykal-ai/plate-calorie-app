@@ -5,7 +5,7 @@ import { addMeal, deleteMeal, putMeal, mealsForDay, allMeals } from "./store.js"
 import "./history.js";
 import "./sync.js";
 
-export const APP_VERSION = "2.13";
+export const APP_VERSION = "2.14";
 const VERSION_DATE = "2 Dec 2026";
 const MODEL = "claude-opus-5-5";
 const KEY_STORAGE = "plate.apiKey";
@@ -631,6 +631,7 @@ async function renderHome() {
       <div class="meal-actions">
         <button class="text-btn edit">Edit</button>
         <button class="text-btn again">Log again</button>
+        <button class="text-btn fav-btn" aria-pressed="${!!m.fav}">${m.fav ? "★ Favorite" : "☆ Favorite"}</button>
         <button class="text-btn danger">Delete</button>
       </div>
       ${localStorage.getItem(HEALTH_KEY) && localStorage.getItem(HEALTH_BTN_KEY) === "1" ? '<button class="text-btn health-btn">♥ Send to Health</button>' : ""}`;
@@ -638,6 +639,11 @@ async function renderHome() {
     if (m.thumb) det.querySelector("img.thumb").src = m.thumb;
     det.querySelector(".edit").onclick = () => editMeal(m);
     det.querySelector(".again").onclick = () => logAgain(m);
+    det.querySelector(".fav-btn").onclick = async () => {
+      await putMeal({ ...m, fav: !m.fav });
+      toast(m.fav ? "Removed from favorites" : "Added to favorites");
+      renderHome();
+    };
     det.querySelector(".meal-type").textContent = `${m.fav ? "★ " : ""}${m.mealType || "Meal"} · ${time}`;
     det.querySelector(".meal-items").textContent = m.items.map((i) => i.name).join(", ");
     const ul = det.querySelector(".meal-detail");

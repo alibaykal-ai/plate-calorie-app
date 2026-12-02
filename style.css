@@ -289,3 +289,6 @@ body.meal-mode .update-bar { display: none; }
 .meal-macros .sw-carbs { background: var(--m-carbs); }
 .meal-macros .sw-fat { background: var(--m-fat); }
 .health-btn { display: block; padding: 0 14px 10px; min-height: 36px; }
+.meal-actions { flex-wrap: wrap; column-gap: 18px; row-gap: 0; }
+.fav-btn[aria-pressed="true"], .days .meal button.fav[aria-pressed="true"] { color: var(--accent); }
+.days .meal button.fav { font-size: 17px; padding: 2px 6px; }

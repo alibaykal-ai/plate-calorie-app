@@ -1,5 +1,5 @@
 // History tab: daily / weekly / monthly averages, trend chart, day list, target and backup.
-import { allMeals, deleteMeal, addMeal } from "./store.js";
+import { allMeals, deleteMeal, addMeal, putMeal } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
 const TARGET_KEY = "plate.target";
@@ -285,10 +285,11 @@ function renderDays(days) {
       const row = document.createElement("div");
       row.className = "meal";
       const t = new Date(m.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      row.innerHTML = `${m.thumb ? '<img class="thumb sm" alt="">' : ""}<span class="meal-desc"></span><span>${fmt(m.calories)} ${localStorage.getItem("plate.healthShortcut") && localStorage.getItem("plate.healthButtons") === "1" ? '<button class="health" aria-label="Send to Apple Health">♥ Health</button>' : ""}<button class="edit">Edit</button><button class="del">Delete</button></span>`;
+      row.innerHTML = `${m.thumb ? '<img class="thumb sm" alt="">' : ""}<span class="meal-desc"></span><span>${fmt(m.calories)} ${localStorage.getItem("plate.healthShortcut") && localStorage.getItem("plate.healthButtons") === "1" ? '<button class="health" aria-label="Send to Apple Health">♥ Health</button>' : ""}<button class="fav" aria-label="${m.fav ? "Remove from favorites" : "Add to favorites"}" aria-pressed="${!!m.fav}">${m.fav ? "★" : "☆"}</button><button class="edit">Edit</button><button class="del">Delete</button></span>`;
       if (m.thumb) row.querySelector("img").src = m.thumb;
       row.querySelector(".meal-desc").textContent = `${m.mealType ? m.mealType + " " : ""}${t} · ${m.items.map((i) => i.name).slice(0, 3).join(", ")}`;
       row.querySelector(".health")?.addEventListener("click", () => window.dispatchEvent(new CustomEvent("plate:health", { detail: m })));
+      row.querySelector(".fav").onclick = async () => { await putMeal({ ...m, fav: !m.fav }); render(); };
       row.querySelector(".edit").onclick = () => window.dispatchEvent(new CustomEvent("plate:edit", { detail: m }));
       row.querySelector(".del").onclick = async () => {
         if (!confirm("Delete this meal?")) return;

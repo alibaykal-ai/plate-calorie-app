@@ -285,7 +285,7 @@ function renderDays(days) {
       const row = document.createElement("div");
       row.className = "meal";
       const t = new Date(m.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      row.innerHTML = `${m.thumb ? '<img class="thumb sm" alt="">' : ""}<span class="meal-desc"></span><span>${fmt(m.calories)} ${localStorage.getItem("plate.healthShortcut") ? '<button class="health" aria-label="Send to Apple Health">♥ Health</button>' : ""}<button class="edit">Edit</button><button class="del">Delete</button></span>`;
+      row.innerHTML = `${m.thumb ? '<img class="thumb sm" alt="">' : ""}<span class="meal-desc"></span><span>${fmt(m.calories)} ${localStorage.getItem("plate.healthShortcut") && localStorage.getItem("plate.healthButtons") === "1" ? '<button class="health" aria-label="Send to Apple Health">♥ Health</button>' : ""}<button class="edit">Edit</button><button class="del">Delete</button></span>`;
       if (m.thumb) row.querySelector("img").src = m.thumb;
       row.querySelector(".meal-desc").textContent = `${m.mealType ? m.mealType + " " : ""}${t} · ${m.items.map((i) => i.name).slice(0, 3).join(", ")}`;
       row.querySelector(".health")?.addEventListener("click", () => window.dispatchEvent(new CustomEvent("plate:health", { detail: m })));

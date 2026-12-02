@@ -36,7 +36,7 @@ A web app can't write to Apple Health directly, so it hands each new meal to an 
 5. To log at the meal's own time: add **Get Dictionary Value** for key `date` in `meal`, and set each Log Health Sample's **Date** to it.
 6. In the app's Settings, tick **Send each new meal to Apple Health**.
 
-New meals are sent on save. Past meals can be sent with **♥ Send to Health** (Today) or **♥ Health** (History). Edits and deletes don't change Health. Payload: `{"kcal","protein","carbs","fat","meal","date":"YYYY-MM-DD HH:MM"}`.
+New meals are sent on save. With *Show "Send to Health" buttons* ticked in Settings (off by default), past meals can be sent with **♥ Send to Health** (Today) or **♥ Health** (History). Edits and deletes don't change Health. Payload: `{"kcal","protein","carbs","fat","meal","date":"YYYY-MM-DD HH:MM"}`.
 
 ## Development notes
 

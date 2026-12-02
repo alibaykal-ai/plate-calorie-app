@@ -5,7 +5,7 @@ import { addMeal, deleteMeal, putMeal, mealsForDay, allMeals } from "./store.js"
 import "./history.js";
 import "./sync.js";
 
-export const APP_VERSION = "2.12";
+export const APP_VERSION = "2.13";
 const VERSION_DATE = "2 Dec 2026";
 const MODEL = "claude-opus-5-5";
 const KEY_STORAGE = "plate.apiKey";
@@ -19,6 +19,7 @@ const state = { photo: null, thumb: null, text: "", photoTime: null, items: [], 
 const PROTEIN_KEY = "plate.proteinTarget";
 const HEALTH_KEY = "plate.healthShortcut";
 const USAGE_KEY = "plate.usage";
+const HEALTH_BTN_KEY = "plate.healthButtons"; // per-meal resend buttons, off by default to avoid double logging
 const getProteinTarget = () => Number(localStorage.getItem(PROTEIN_KEY)) || 0;
 
 // ---------- Settings ----------
@@ -28,6 +29,7 @@ const openSettings = () => {
   $("keyInput").value = getKey();
   $("proteinInput").value = getProteinTarget() || "";
   $("healthChk").checked = !!localStorage.getItem(HEALTH_KEY);
+  $("healthBtnChk").checked = localStorage.getItem(HEALTH_BTN_KEY) === "1";
   renderUsage();
   $("settingsDlg").showModal();
 };
@@ -37,6 +39,7 @@ $("saveKeyBtn").addEventListener("click", () => {
   localStorage.setItem(KEY_STORAGE, $("keyInput").value.trim());
   localStorage.setItem(PROTEIN_KEY, String(Number($("proteinInput").value) || ""));
   if ($("healthChk").checked) localStorage.setItem(HEALTH_KEY, HEALTH_SHORTCUT); else localStorage.removeItem(HEALTH_KEY);
+  localStorage.setItem(HEALTH_BTN_KEY, $("healthBtnChk").checked ? "1" : "");
   setTimeout(renderHome, 0); // history.js saves the target in the same click
 });
 
@@ -630,7 +633,7 @@ async function renderHome() {
         <button class="text-btn again">Log again</button>
         <button class="text-btn danger">Delete</button>
       </div>
-      ${localStorage.getItem(HEALTH_KEY) ? '<button class="text-btn health-btn">♥ Send to Health</button>' : ""}`;
+      ${localStorage.getItem(HEALTH_KEY) && localStorage.getItem(HEALTH_BTN_KEY) === "1" ? '<button class="text-btn health-btn">♥ Send to Health</button>' : ""}`;
     det.querySelector(".health-btn")?.addEventListener("click", () => sendToHealth(m));
     if (m.thumb) det.querySelector("img.thumb").src = m.thumb;
     det.querySelector(".edit").onclick = () => editMeal(m);

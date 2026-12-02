@@ -288,3 +288,4 @@ body.meal-mode .update-bar { display: none; }
 .meal-macros .sw-protein { background: var(--m-protein); }
 .meal-macros .sw-carbs { background: var(--m-carbs); }
 .meal-macros .sw-fat { background: var(--m-fat); }
+.health-btn { display: block; padding: 0 14px 10px; min-height: 36px; }

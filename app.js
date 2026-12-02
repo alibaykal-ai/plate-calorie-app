@@ -5,8 +5,8 @@ import { addMeal, deleteMeal, putMeal, mealsForDay, allMeals } from "./store.js"
 import "./history.js";
 import "./sync.js";
 
-export const APP_VERSION = "2.11";
-const VERSION_DATE = "1 Dec 2026";
+export const APP_VERSION = "2.12";
+const VERSION_DATE = "2 Dec 2026";
 const MODEL = "claude-opus-5-5";
 const KEY_STORAGE = "plate.apiKey";
 const TARGET_KEY = "plate.target";
@@ -502,6 +502,9 @@ function logAgain(m) {
   showReview();
 }
 
+// "Send to Health" from the History tab.
+window.addEventListener("plate:health", (e) => sendToHealth(e.detail));
+
 // Opened from the History tab.
 window.addEventListener("plate:edit", (e) => {
   document.querySelector('.tabbar button[data-tab="addTab"]').click();
@@ -541,7 +544,9 @@ const HEALTH_SHORTCUT = "Calorie Counter to Health";
 function sendToHealth(m) {
   const name = localStorage.getItem(HEALTH_KEY);
   if (!name) return;
-  const payload = JSON.stringify({ kcal: round(m.calories), protein: round(m.protein_g), carbs: round(m.carbs_g), fat: round(m.fat_g), meal: m.mealType || "Meal" });
+  // "date" is the meal's own time as local "YYYY-MM-DD HH:MM", so the shortcut can log past meals at the right time.
+  const date = toLocalInput(m.time).replace("T", " ");
+  const payload = JSON.stringify({ kcal: round(m.calories), protein: round(m.protein_g), carbs: round(m.carbs_g), fat: round(m.fat_g), meal: m.mealType || "Meal", date });
   location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(name)}&input=text&text=${encodeURIComponent(payload)}`;
 }
 
@@ -624,7 +629,9 @@ async function renderHome() {
         <button class="text-btn edit">Edit</button>
         <button class="text-btn again">Log again</button>
         <button class="text-btn danger">Delete</button>
-      </div>`;
+      </div>
+      ${localStorage.getItem(HEALTH_KEY) ? '<button class="text-btn health-btn">♥ Send to Health</button>' : ""}`;
+    det.querySelector(".health-btn")?.addEventListener("click", () => sendToHealth(m));
     if (m.thumb) det.querySelector("img.thumb").src = m.thumb;
     det.querySelector(".edit").onclick = () => editMeal(m);
     det.querySelector(".again").onclick = () => logAgain(m);

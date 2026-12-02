@@ -5,7 +5,7 @@ import { addMeal, deleteMeal, putMeal, mealsForDay, allMeals } from "./store.js"
 import "./history.js";
 import "./sync.js";
 
-export const APP_VERSION = "2.16";
+export const APP_VERSION = "2.17";
 const VERSION_DATE = "2 Dec 2026";
 const MODEL = "claude-opus-5-5";
 const KEY_STORAGE = "plate.apiKey";
@@ -688,8 +688,8 @@ async function renderHome() {
     ring.style.strokeDashoffset = C * (t.calories ? 0 : 1);
     ring.classList.remove("over");
   }
-  // Protein goal is a minimum to reach; carbs and fat goals are limits: >10% over turns amber, >20% over turns red.
-  $("macroBars").innerHTML = [["Protein", t.protein_g, getProteinTarget(), false], ["Carbs", t.carbs_g, getGoal(CARBS_KEY), true], ["Fat", t.fat_g, getGoal(FAT_KEY), true]]
+  // Macro goals: more than 10% over turns amber, more than 20% over turns red (protein too, at Ali's request).
+  $("macroBars").innerHTML = [["Protein", t.protein_g, getProteinTarget(), true], ["Carbs", t.carbs_g, getGoal(CARBS_KEY), true], ["Fat", t.fat_g, getGoal(FAT_KEY), true]]
     .map(([k, v, goal, limit]) => goal
       ? `<div class="macro goal${limit && v > goal * 1.2 ? " over" : limit && v > goal * 1.1 ? " near" : ""}"><span>${k}</span><strong>${round(v)} g</strong><em class="of">of ${fmt(goal)} g</em><div class="pbar"><i style="width:${Math.min(100, (v / goal) * 100)}%"></i></div></div>`
       : `<div class="macro"><span>${k}</span><strong>${round(v)} g</strong></div>`).join("");

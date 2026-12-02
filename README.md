@@ -30,9 +30,9 @@ Meals live on the phone (IndexedDB). With a fine-grained GitHub token (Contents 
 A web app can't write to Apple Health directly, so it hands each new meal to an iPhone Shortcut.
 
 1. In Shortcuts, create a shortcut named exactly **Calorie Counter to Health**.
-2. Add **Get Dictionary from Input** (Shortcut Input).
-3. Add **Get Dictionary Value** for key `kcal` (input: the Dictionary from step 2), then **Log Health Sample**: Dietary Energy, kcal, value = that Dictionary Value.
-4. Repeat step 3 in the same shortcut for `protein` (Protein, g), `carbs` (Carbohydrates, g) and `fat` (Total Fat, g).
+2. Add **Get Dictionary from Input** (Shortcut Input), then **Set Variable** named `meal`.
+3. Add **Get Dictionary Value** for key `kcal` **in `meal`**, then **Log Health Sample**: Dietary Energy, kcal, value = that Dictionary Value.
+4. Repeat step 3 in the same shortcut for `protein` (Protein, g), `carbs` (Carbohydrates, g) and `fat` (Total Fat, g). Each Get Dictionary Value must read from `meal`; otherwise Shortcuts passes in the previous action's result and the value logs as 0.
 5. In the app's Settings, tick **Send each new meal to Apple Health**.
 
 Only new meals are sent; edits and deletes don't change Health.

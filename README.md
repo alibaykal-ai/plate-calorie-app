@@ -17,7 +17,7 @@ Don't remove the home-screen icon to "reinstall": on iOS that wipes the app's st
 - **Edit, Log again, Delete:** tap a saved meal on Today; Edit is also in the History day list.
 - **Favorites:** tick *★ Save as a favorite* when saving, or star a saved meal later (☆ Favorite on Today, ☆ in History); Today shows the 3 favorites you use most at this time of day; *See all* opens a searchable list with meal filters (Edit there removes favorites).
 - **Thumbnails** of photo meals in the meal lists.
-- **Goals:** optional daily calorie target (ring, chart goal line) and protein, carbs and fat goals (Today tiles; carbs and fat turn red when over).
+- **Goals:** optional daily calorie target (ring, chart goal line) and protein, carbs and fat goals (Today tiles; carbs and fat turn amber past 10% over and red past 20%).
 - **API cost:** Settings shows an estimate of this month's and last month's spend.
 - **Updates:** when a new version is published, a *Tap to update* bar appears. Settings shows the current version.
 

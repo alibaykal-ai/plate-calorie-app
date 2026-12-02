@@ -5,7 +5,7 @@ import { addMeal, deleteMeal, putMeal, mealsForDay, allMeals } from "./store.js"
 import "./history.js";
 import "./sync.js";
 
-export const APP_VERSION = "2.14";
+export const APP_VERSION = "2.15";
 const VERSION_DATE = "2 Dec 2026";
 const MODEL = "claude-opus-5-5";
 const KEY_STORAGE = "plate.apiKey";
@@ -21,6 +21,8 @@ const HEALTH_KEY = "plate.healthShortcut";
 const USAGE_KEY = "plate.usage";
 const HEALTH_BTN_KEY = "plate.healthButtons"; // per-meal resend buttons, off by default to avoid double logging
 const getProteinTarget = () => Number(localStorage.getItem(PROTEIN_KEY)) || 0;
+const CARBS_KEY = "plate.carbsTarget", FAT_KEY = "plate.fatTarget";
+const getGoal = (key) => Number(localStorage.getItem(key)) || 0;
 
 // ---------- Settings ----------
 const getKey = () => localStorage.getItem(KEY_STORAGE) || "";
@@ -28,6 +30,8 @@ const getTarget = () => Number(localStorage.getItem(TARGET_KEY)) || 0;
 const openSettings = () => {
   $("keyInput").value = getKey();
   $("proteinInput").value = getProteinTarget() || "";
+  $("carbsInput").value = getGoal(CARBS_KEY) || "";
+  $("fatInput").value = getGoal(FAT_KEY) || "";
   $("healthChk").checked = !!localStorage.getItem(HEALTH_KEY);
   $("healthBtnChk").checked = localStorage.getItem(HEALTH_BTN_KEY) === "1";
   renderUsage();
@@ -38,6 +42,8 @@ $("keyCardBtn").onclick = () => { $("targetInput").value = getTarget() || ""; op
 $("saveKeyBtn").addEventListener("click", () => {
   localStorage.setItem(KEY_STORAGE, $("keyInput").value.trim());
   localStorage.setItem(PROTEIN_KEY, String(Number($("proteinInput").value) || ""));
+  localStorage.setItem(CARBS_KEY, String(Number($("carbsInput").value) || ""));
+  localStorage.setItem(FAT_KEY, String(Number($("fatInput").value) || ""));
   if ($("healthChk").checked) localStorage.setItem(HEALTH_KEY, HEALTH_SHORTCUT); else localStorage.removeItem(HEALTH_KEY);
   localStorage.setItem(HEALTH_BTN_KEY, $("healthBtnChk").checked ? "1" : "");
   setTimeout(renderHome, 0); // history.js saves the target in the same click
@@ -518,28 +524,105 @@ window.addEventListener("plate:edit", (e) => {
 const mealTitle = (m) => m.items.map((i) => i.name).slice(0, 2).join(" + ") + (m.items.length > 2 ? ` +${m.items.length - 2}` : "");
 const favKey = (m) => m.items.map((i) => i.name.toLowerCase()).sort().join("|");
 
-async function renderFavorites() {
-  const seen = new Map();
-  for (const m of (await allMeals()).filter((m) => m.fav).sort((a, b) => b.time - a.time)) {
-    if (!seen.has(favKey(m))) seen.set(favKey(m), m);
+// One entry per distinct favorite meal, with how often it was logged (including "Log again" copies)
+// and the meal type it's most often eaten as.
+async function loadFavorites() {
+  const all = await allMeals();
+  const favs = new Map();
+  for (const m of all.filter((m) => m.fav).sort((a, b) => b.time - a.time)) {
+    if (!favs.has(favKey(m))) favs.set(favKey(m), { meal: m, count: 0, last: 0, types: {} });
   }
-  const box = $("favList");
-  box.innerHTML = "";
-  $("favBox").hidden = !seen.size;
-  for (const m of seen.values()) {
-    const chip = document.createElement("div");
-    chip.className = "fav";
-    chip.innerHTML = `<button class="fav-main"><span class="fav-name"></span><span class="fav-kcal">${fmt(m.calories)} kcal</span></button><button class="fav-x" aria-label="Remove from favorites"><svg><use href="#i-close"/></svg></button>`;
-    chip.querySelector(".fav-name").textContent = mealTitle(m);
-    chip.querySelector(".fav-main").onclick = () => logAgain(m);
-    chip.querySelector(".fav-x").onclick = async () => {
-      if (!confirm(`Remove "${mealTitle(m)}" from favorites?`)) return;
-      for (const x of (await allMeals()).filter((x) => x.fav && favKey(x) === favKey(m))) await putMeal({ ...x, fav: false });
-      renderHome();
-    };
-    box.appendChild(chip);
+  for (const m of all) {
+    const f = favs.get(favKey(m));
+    if (!f) continue;
+    f.count++;
+    f.last = Math.max(f.last, m.time);
+    if (m.mealType) f.types[m.mealType] = (f.types[m.mealType] || 0) + 1;
   }
+  for (const f of favs.values()) f.type = Object.entries(f.types).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+  return [...favs.values()];
 }
+
+// Most-used first; on Today, favorites usually eaten at this time of day come first.
+const byUse = (a, b) => b.count - a.count || b.last - a.last;
+function rankForNow(favs) {
+  const now = guessMealType(Date.now());
+  return [...favs].sort((a, b) => (b.type === now) - (a.type === now) || byUse(a, b));
+}
+
+function favRow(f, { editing = false, onRemoved } = {}) {
+  const m = f.meal;
+  const li = document.createElement("li");
+  li.className = "fav-row";
+  li.innerHTML = `
+    <button class="fav-pick">
+      ${m.thumb ? '<img class="thumb" alt="">' : '<span class="thumb thumb-none" aria-hidden="true">★</span>'}
+      <span class="fav-text"><span class="fav-name"></span><span class="fav-meta"></span></span>
+      <span class="fav-kcal">${fmt(m.calories)}<small> kcal</small></span>
+    </button>
+    ${editing ? '<button class="fav-remove" aria-label="Remove from favorites">Remove</button>' : '<span class="fav-plus" aria-hidden="true">+</span>'}`;
+  if (m.thumb) li.querySelector("img").src = m.thumb;
+  li.querySelector(".fav-name").textContent = mealTitle(m);
+  li.querySelector(".fav-meta").textContent = [f.type, `logged ${f.count}×`].filter(Boolean).join(" · ");
+  const pick = () => { if ($("favSheet").open) $("favSheet").close(); logAgain(m); };
+  li.querySelector(".fav-pick").onclick = pick;
+  li.querySelector(".fav-plus")?.addEventListener("click", pick);
+  li.querySelector(".fav-remove")?.addEventListener("click", async () => {
+    for (const x of (await allMeals()).filter((x) => x.fav && favKey(x) === favKey(m))) await putMeal({ ...x, fav: false });
+    toast("Removed from favorites");
+    onRemoved?.();
+  });
+  return li;
+}
+
+const FAV_TOP = 3;
+async function renderFavorites() {
+  const favs = await loadFavorites();
+  $("favBox").hidden = !favs.length;
+  const list = $("favList");
+  list.innerHTML = "";
+  for (const f of rankForNow(favs).slice(0, FAV_TOP)) list.appendChild(favRow(f));
+  $("favAllBtn").hidden = favs.length <= FAV_TOP;
+  $("favAllBtn").textContent = `See all ${favs.length}`;
+}
+
+// "See all" bottom sheet: search, meal filter, and Edit mode for removing favorites.
+const sheet = { type: "", editing: false, seq: 0 };
+async function renderFavSheet() {
+  const seq = ++sheet.seq; // typing fast starts overlapping renders; only the latest one draws
+  const q = $("favSearch").value.trim().toLowerCase();
+  const loaded = await loadFavorites();
+  if (seq !== sheet.seq) return;
+  const favs = loaded
+    .filter((f) => !sheet.type || f.type === sheet.type)
+    .filter((f) => !q || f.meal.items.some((i) => i.name.toLowerCase().includes(q)))
+    .sort(byUse);
+  const list = $("favAll");
+  list.innerHTML = "";
+  for (const f of favs) list.appendChild(favRow(f, { editing: sheet.editing, onRemoved: () => { renderFavSheet(); renderFavorites(); } }));
+  if (!favs.length) list.innerHTML = `<li class="fav-empty">${q || sheet.type ? "No favorites match." : "No favorites yet. Star a meal to add it here."}</li>`;
+  $("favEditBtn").textContent = sheet.editing ? "Finish" : "Edit";
+}
+$("favAllBtn").onclick = () => {
+  Object.assign(sheet, { type: "", editing: false });
+  $("favSearch").value = "";
+  document.querySelectorAll("#favFilter button").forEach((b) => b.classList.toggle("on", !b.dataset.type));
+  renderFavSheet();
+  $("favSheet").showModal();
+  $("favAll").scrollTop = 0;
+};
+$("favDoneBtn").onclick = () => $("favSheet").close();
+$("favEditBtn").onclick = () => { sheet.editing = !sheet.editing; renderFavSheet(); };
+$("favSearch").oninput = renderFavSheet;
+document.querySelectorAll("#favFilter button").forEach((b) => {
+  b.onclick = () => {
+    sheet.type = b.dataset.type;
+    document.querySelectorAll("#favFilter button").forEach((x) => x.classList.toggle("on", x === b));
+    renderFavSheet();
+  };
+});
+// Tap above the sheet to close it.
+$("favSheet").addEventListener("click", (e) => { if (e.target === $("favSheet")) $("favSheet").close(); });
 
 // ---------- Apple Health (through an iPhone Shortcut) ----------
 // A web app can't write to Apple Health, so after saving it hands the numbers to a Shortcut that does.
@@ -605,10 +688,10 @@ async function renderHome() {
     ring.style.strokeDashoffset = C * (t.calories ? 0 : 1);
     ring.classList.remove("over");
   }
-  const pt = getProteinTarget();
-  $("macroBars").innerHTML = [["Protein", t.protein_g], ["Carbs", t.carbs_g], ["Fat", t.fat_g]]
-    .map(([k, v]) => k === "Protein" && pt
-      ? `<div class="macro protein-goal"><span>${k}</span><strong>${round(v)} g</strong><em class="of">of ${fmt(pt)} g</em><div class="pbar"><i style="width:${Math.min(100, (v / pt) * 100)}%"></i></div></div>`
+  // Protein goal is a minimum to reach; carbs and fat goals are limits, so going over shows red.
+  $("macroBars").innerHTML = [["Protein", t.protein_g, getProteinTarget(), false], ["Carbs", t.carbs_g, getGoal(CARBS_KEY), true], ["Fat", t.fat_g, getGoal(FAT_KEY), true]]
+    .map(([k, v, goal, limit]) => goal
+      ? `<div class="macro goal${limit && v > goal ? " over" : ""}"><span>${k}</span><strong>${round(v)} g</strong><em class="of">of ${fmt(goal)} g</em><div class="pbar"><i style="width:${Math.min(100, (v / goal) * 100)}%"></i></div></div>`
       : `<div class="macro"><span>${k}</span><strong>${round(v)} g</strong></div>`).join("");
   renderFavorites();
 

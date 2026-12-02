@@ -76,8 +76,8 @@
       <button id="typeMealBtn" class="text-btn type-btn">✎ Describe a meal instead (no photo)</button>
 
       <div id="favBox" hidden>
-        <h2>Favorites</h2>
-        <div id="favList" class="fav-list"></div>
+        <div class="sec-head"><h2>Favorites</h2><button id="favAllBtn" class="text-btn" hidden>See all</button></div>
+        <ul id="favList" class="fav-rows card-list"></ul>
       </div>
 
       <h2>Meals</h2>
@@ -203,6 +203,25 @@
     <button id="settingsBtn" aria-label="Settings"><svg><use href="#i-wrench"/></svg><span>Settings</span></button>
   </nav>
 
+  <!-- ================= ALL FAVORITES (bottom sheet) ================= -->
+  <dialog id="favSheet" class="sheet">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <button id="favEditBtn" class="text-btn">Edit</button>
+      <h2>Favorites</h2>
+      <button id="favDoneBtn" class="text-btn">Done</button>
+    </div>
+    <input id="favSearch" type="search" placeholder="Search favorites" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+    <div class="chips fav-filter" id="favFilter">
+      <button data-type="" class="on">All</button>
+      <button data-type="Breakfast">Breakfast</button>
+      <button data-type="Lunch">Lunch</button>
+      <button data-type="Dinner">Dinner</button>
+      <button data-type="Snack">Snack</button>
+    </div>
+    <ul id="favAll" class="fav-rows sheet-list"></ul>
+  </dialog>
+
   <!-- ================= SETTINGS ================= -->
   <dialog id="settingsDlg">
     <form method="dialog">
@@ -218,10 +237,15 @@
         <span>Daily calorie target (optional)</span>
         <input id="targetInput" type="number" inputmode="numeric" min="0" placeholder="e.g. 2000">
       </label>
-      <label class="field">
-        <span>Daily protein goal in grams (optional)</span>
-        <input id="proteinInput" type="number" inputmode="numeric" min="0" placeholder="e.g. 120">
-      </label>
+      <div class="field">
+        <span>Daily macro goals in grams (optional)</span>
+        <div class="macro-goals">
+          <label>Protein<input id="proteinInput" type="number" inputmode="numeric" min="0" placeholder="120"></label>
+          <label>Carbs<input id="carbsInput" type="number" inputmode="numeric" min="0" placeholder="250"></label>
+          <label>Fat<input id="fatInput" type="number" inputmode="numeric" min="0" placeholder="70"></label>
+        </div>
+        <p class="muted small">Protein is a minimum to reach; carbs and fat turn red on Today when you go over.</p>
+      </div>
       <div class="field">
         <span>Apple Health</span>
         <label class="chk"><input id="healthChk" type="checkbox"> Send each new meal to Apple Health</label>

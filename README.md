@@ -15,9 +15,9 @@ Don't remove the home-screen icon to "reinstall": on iOS that wipes the app's st
 - **Photo or description:** take a photo, pick one from the library, or tap *Describe a meal instead* and type or dictate what you ate.
 - **Review before saving:** rename items, adjust grams (calories and macros scale), add a missed item by amount, or add a note and recount. Set meal type and time.
 - **Edit, Log again, Delete:** tap a saved meal on Today; Edit is also in the History day list.
-- **Favorites:** tick *★ Save as a favorite* when saving, or star a saved meal later (☆ Favorite on Today, ☆ in History); favorites appear on Today for one-tap logging. ✕ removes one.
+- **Favorites:** tick *★ Save as a favorite* when saving, or star a saved meal later (☆ Favorite on Today, ☆ in History); Today shows the 3 favorites you use most at this time of day; *See all* opens a searchable list with meal filters (Edit there removes favorites).
 - **Thumbnails** of photo meals in the meal lists.
-- **Goals:** optional daily calorie target (ring, chart goal line) and protein goal (Protein tile).
+- **Goals:** optional daily calorie target (ring, chart goal line) and protein, carbs and fat goals (Today tiles; carbs and fat turn red when over).
 - **API cost:** Settings shows an estimate of this month's and last month's spend.
 - **Updates:** when a new version is published, a *Tap to update* bar appears. Settings shows the current version.
 

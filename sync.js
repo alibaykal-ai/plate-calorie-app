@@ -51,6 +51,8 @@ async function snapshot() {
     saved: new Date().toISOString(),
     target: Number(localStorage.getItem("plate.target")) || 0,
     proteinTarget: Number(localStorage.getItem("plate.proteinTarget")) || 0,
+    carbsTarget: Number(localStorage.getItem("plate.carbsTarget")) || 0,
+    fatTarget: Number(localStorage.getItem("plate.fatTarget")) || 0,
     meals: await allMeals(),
   };
   if (localStorage.getItem(INCLUDE_KEY) === "1") data.apiKey = localStorage.getItem("plate.apiKey") || "";
@@ -109,7 +111,9 @@ export async function restore({ quiet = false } = {}) {
   }
   let settings = false;
   if (data.target && !localStorage.getItem("plate.target")) { localStorage.setItem("plate.target", String(data.target)); settings = true; }
-  if (data.proteinTarget && !localStorage.getItem("plate.proteinTarget")) { localStorage.setItem("plate.proteinTarget", String(data.proteinTarget)); settings = true; }
+  for (const k of ["proteinTarget", "carbsTarget", "fatTarget"]) {
+    if (data[k] && !localStorage.getItem("plate." + k)) { localStorage.setItem("plate." + k, String(data[k])); settings = true; }
+  }
   if (data.apiKey && !localStorage.getItem("plate.apiKey")) { localStorage.setItem("plate.apiKey", data.apiKey); settings = true; }
   if (added || settings) window.dispatchEvent(new Event("plate:restored"));
   return added;

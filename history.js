@@ -258,6 +258,9 @@ function drawChart(pts, target) {
   const hide = () => { tip.hidden = true; svg.querySelectorAll(".hit").forEach((h) => h.classList.remove("on")); };
   svg.addEventListener("pointerover", show);
   svg.addEventListener("pointerdown", show);
+  // Press and slide along the bars to scrub through days.
+  svg.addEventListener("pointermove", (ev) => { const el = document.elementFromPoint(ev.clientX, ev.clientY); if (el?.closest?.(".hit")) show({ target: el }); });
+  svg.addEventListener("contextmenu", (ev) => ev.preventDefault());
   svg.addEventListener("pointerleave", hide);
 }
 

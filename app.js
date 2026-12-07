@@ -5,7 +5,7 @@ import { addMeal, deleteMeal, putMeal, mealsForDay, allMeals } from "./store.js"
 import "./history.js";
 import "./sync.js";
 
-export const APP_VERSION = "2.19";
+export const APP_VERSION = "2.20";
 const VERSION_DATE = "7 Dec 2026";
 const MODEL = "claude-opus-5-5";
 const KEY_STORAGE = "plate.apiKey";
@@ -360,7 +360,7 @@ function renderItems() {
     li.className = "item";
     li.innerHTML = `
       <div class="item-head">
-        <textarea class="item-name" rows="1" aria-label="Food" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="done" data-1p-ignore data-lpignore="true"></textarea>
+        <button class="item-name" aria-label="Rename food"></button>
         <button class="x-btn" aria-label="Remove"><svg><use href="#i-close"/></svg></button>
       </div>
       <div class="item-meta"></div>
@@ -373,12 +373,8 @@ function renderItems() {
         <div class="item-kcal">${fmt(it.calories)} <small>kcal</small></div>
       </div>`;
     const name = li.querySelector(".item-name");
-    name.value = it.name;
-    const fit = () => { name.style.height = "auto"; name.style.height = name.scrollHeight + "px"; };
-    name.oninput = fit;
-    name.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); name.blur(); } };
-    name.onchange = () => { it.name = name.value.replace(/\s*\n\s*/g, " ").trim(); };
-    requestAnimationFrame(fit);
+    name.textContent = it.name;
+    name.onclick = () => renameItem(it);
     const meta = li.querySelector(".item-meta");
     meta.textContent = `${it.portion} · P ${round(it.protein_g)} · C ${round(it.carbs_g)} · F ${round(it.fat_g)} g`;
     if (it.confidence === "low") {
@@ -410,18 +406,41 @@ function scaleItem(it, grams) {
   renderItems();
 }
 
+// Text editing happens in small popups pinned to the top of the screen, so the keyboard never covers them.
+function openTop(dlg, field) {
+  dlg.showModal();
+  field.focus();
+  field.setSelectionRange?.(field.value.length, field.value.length);
+}
+for (const d of ["addDlg", "hintDlg", "nameDlg"]) {
+  $(d).addEventListener("click", (e) => { if (e.target === $(d)) $(d).close(); }); // tap outside to cancel
+}
+
+// Rename a food.
+let renaming = null;
+function renameItem(it) {
+  renaming = it;
+  $("nameInput").value = it.name;
+  openTop($("nameDlg"), $("nameInput"));
+}
+$("nameInput").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("nameForm").requestSubmit(); } };
+$("nameForm").onsubmit = () => {
+  const v = $("nameInput").value.replace(/\s*\n\s*/g, " ").trim();
+  if (renaming && v) { renaming.name = v; renderItems(); }
+  renaming = null;
+};
+$("nameCancelBtn").onclick = () => $("nameDlg").close();
+
 // Add a missed item: you give the food and amount, Claude fills in grams, calories and macros.
 const ITEM_SCHEMA = SCHEMA.properties.items.items;
 $("addItemBtn").onclick = () => {
-  $("addItemForm").hidden = false;
-  $("addItemBtn").hidden = true;
+  $("addItemForm").reset();
   $("addStatus").textContent = "";
-  $("addFood").focus();
+  openTop($("addDlg"), $("addFood"));
 };
 const closeAddForm = () => {
   $("addItemForm").reset();
-  $("addItemForm").hidden = true;
-  $("addItemBtn").hidden = false;
+  if ($("addDlg").open) $("addDlg").close();
 };
 $("addCancelBtn").onclick = closeAddForm;
 
@@ -460,9 +479,12 @@ Amount: ${amount}` }],
   }
 };
 
-$("recountBtn").onclick = () => {
+// Recount with a detail the photo can't show.
+$("recountOpenBtn").onclick = () => openTop($("hintDlg"), $("hintInput"));
+$("hintCancelBtn").onclick = () => $("hintDlg").close();
+$("hintForm").onsubmit = (e) => {
   const hint = $("hintInput").value.trim();
-  if (!hint) { $("hintInput").focus(); return; }
+  if (!hint) { e.preventDefault(); $("hintInput").focus(); return; }
   analyze(hint);
 };
 

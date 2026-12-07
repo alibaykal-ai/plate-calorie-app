@@ -139,7 +139,9 @@
 
         <ul id="itemList" class="items"></ul>
         <button id="addItemBtn" class="text-btn">+ Add something it missed</button>
-        <form id="addItemForm" class="card add-form" hidden>
+        <dialog id="addDlg" class="top-sheet">
+        <form id="addItemForm" class="add-form">
+          <h2>Add something it missed</h2>
           <label>What is it?<input id="addFood" type="text" placeholder="e.g. white bread, olive oil, ayran" autocomplete="off" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" required></label>
           <label>How much?<input id="addAmount" type="text" placeholder="e.g. 2 slices, 1 tbsp, 150 g, 1 glass" autocomplete="off" required></label>
           <p id="addStatus" class="add-status" role="status"></p>
@@ -148,14 +150,30 @@
             <button type="submit" id="addSubmitBtn" class="primary">Add</button>
           </div>
         </form>
+        </dialog>
 
-        <details class="recount">
-          <summary>Something it couldn't see? Add a detail and recount</summary>
-          <div class="recount-body">
-            <input id="hintInput" type="text" placeholder="e.g. fried in butter, no sugar, half portion">
-            <button id="recountBtn" class="secondary">Recount</button>
-          </div>
-        </details>
+        <button id="recountOpenBtn" class="text-btn recount-open">Something it couldn't see? Add a detail and recount</button>
+        <dialog id="hintDlg" class="top-sheet">
+          <form id="hintForm" class="add-form" method="dialog">
+            <h2>Add a detail and recount</h2>
+            <label>What should Claude know?<textarea id="hintInput" rows="3" placeholder="e.g. fried in butter, no sugar, half portion" autocomplete="off"></textarea></label>
+            <div class="row">
+              <button type="button" id="hintCancelBtn" class="secondary">Cancel</button>
+              <button type="submit" id="recountBtn" class="primary">Recount</button>
+            </div>
+          </form>
+        </dialog>
+
+        <dialog id="nameDlg" class="top-sheet">
+          <form id="nameForm" class="add-form" method="dialog">
+            <h2>Rename food</h2>
+            <label>Food<textarea id="nameInput" rows="2" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" data-1p-ignore data-lpignore="true"></textarea></label>
+            <div class="row">
+              <button type="button" id="nameCancelBtn" class="secondary">Cancel</button>
+              <button type="submit" class="primary">Save</button>
+            </div>
+          </form>
+        </dialog>
       </div>
 
       <div class="savebar" id="saveBar" hidden>

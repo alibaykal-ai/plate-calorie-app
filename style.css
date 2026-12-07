@@ -325,3 +325,7 @@ dialog.sheet::backdrop { background: rgba(0,0,0,.5); }
 /* Press-and-hold on the chart shows details; don't let iOS select it or open the callout menu. */
 .chart, .chart * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 #chart svg { touch-action: pan-y; }
+/* Keyboard open: scroll area ends at the keyboard, and the bottom bars step aside. */
+#scroller { bottom: var(--kb, 0px); }
+body.kb-open #scroller, body.kb-open.meal-mode #scroller { padding-bottom: 16px; }
+body.kb-open .tabbar, body.kb-open .savebar, body.kb-open .update-bar { display: none; }

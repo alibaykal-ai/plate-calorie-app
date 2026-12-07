@@ -5,8 +5,8 @@ import { addMeal, deleteMeal, putMeal, mealsForDay, allMeals } from "./store.js"
 import "./history.js";
 import "./sync.js";
 
-export const APP_VERSION = "2.18";
-const VERSION_DATE = "2 Dec 2026";
+export const APP_VERSION = "2.19";
+const VERSION_DATE = "7 Dec 2026";
 const MODEL = "claude-opus-5-5";
 const KEY_STORAGE = "plate.apiKey";
 const TARGET_KEY = "plate.target";
@@ -755,6 +755,24 @@ document.querySelector('.tabbar button[data-tab="addTab"]').addEventListener("cl
 const unshift = () => { if (window.scrollY || document.documentElement.scrollTop) window.scrollTo(0, 0); };
 document.addEventListener("focusout", () => setTimeout(unshift, 100));
 window.visualViewport?.addEventListener("resize", () => setTimeout(unshift, 100));
+
+// Keyboard: the page is pinned, so iOS can't scroll the field into view itself. Shrink the scroll area to
+// the part of the screen above the keyboard and scroll the field being typed in into the middle of it.
+function fitKeyboard() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+  const open = kb > 80;
+  document.documentElement.style.setProperty("--kb", open ? `${kb}px` : "0px");
+  document.body.classList.toggle("kb-open", open);
+  const el = document.activeElement;
+  if (!open || !el?.matches?.("input, textarea") || !$("scroller").contains(el)) return;
+  const sc = $("scroller"), r = el.getBoundingClientRect(), view = sc.getBoundingClientRect();
+  const top = view.top + 12, bottom = view.bottom - 12;
+  if (r.bottom > bottom || r.top < top) sc.scrollBy({ top: r.top - (top + (bottom - top) / 3), behavior: "smooth" });
+}
+window.visualViewport?.addEventListener("resize", () => requestAnimationFrame(fitKeyboard));
+document.addEventListener("focusin", () => { setTimeout(fitKeyboard, 50); setTimeout(fitKeyboard, 350); });
 window.addEventListener("pageshow", unshift);
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");

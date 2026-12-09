@@ -5,8 +5,8 @@ import { addMeal, deleteMeal, putMeal, mealsForDay, allMeals } from "./store.js"
 import "./history.js";
 import "./sync.js";
 
-export const APP_VERSION = "2.20";
-const VERSION_DATE = "7 Dec 2026";
+export const APP_VERSION = "2.21";
+const VERSION_DATE = "9 Dec 2026";
 const MODEL = "claude-opus-5-5";
 const KEY_STORAGE = "plate.apiKey";
 const TARGET_KEY = "plate.target";
@@ -58,6 +58,7 @@ function openMeal(mode) {
   $("describeBox").hidden = mode !== "describe";
   $("hintInput").value = "";
   $("favChk").checked = false;
+  state.typeLocked = mode === "edit"; // a saved meal keeps its type unless you change it
   showMealView(true);
 }
 
@@ -168,6 +169,7 @@ For each distinct food or drink you can see:
 - Base calories and macros on standard nutrition references (USDA FoodData Central or equivalent) for that food as prepared.
 - Rate your confidence: "high" if the food and portion are clear, "medium" if one of them is uncertain, "low" if both are.
 
+Also choose the meal type. "Snack" is a small amount eaten on its own: a piece of fruit, a few nuts or seeds, a date, a spoon of honey, a yogurt bowl, a drink, whatever the time of day. "Breakfast", "Lunch" or "Dinner" is a main meal (for example eggs with bread and salad, or chicken with rice), chosen by the local time given: this person's first main meal is usually around 12:00-15:30 (Lunch) and the evening meal around 18:30-21:00 (Dinner). Anything eaten between midnight and 05:00 is a Snack.
 If the person adds a note, trust it over what the photo suggests.
 If the photo shows no food, return an empty items list and say so in the note.
 Keep the note to one or two short sentences: the main source of uncertainty, or nothing to flag.`;
@@ -182,6 +184,7 @@ For each food or drink mentioned:
 - Base calories and macros on standard nutrition references (USDA FoodData Central or equivalent) for that food as prepared.
 - Rate your confidence: "high" if food and amount are clear, "medium" if one is guessed, "low" if both are.
 
+Also choose the meal type. "Snack" is a small amount eaten on its own: a piece of fruit, a few nuts or seeds, a date, a spoon of honey, a yogurt bowl, a drink, whatever the time of day. "Breakfast", "Lunch" or "Dinner" is a main meal (for example eggs with bread and salad, or chicken with rice), chosen by the local time given: this person's first main meal is usually around 12:00-15:30 (Lunch) and the evening meal around 18:30-21:00 (Dinner). Anything eaten between midnight and 05:00 is a Snack.
 If the person adds a note, trust it.
 If the text describes no food, return an empty items list and say so in the note.
 Keep the note to one or two short sentences: the main source of uncertainty, or nothing to flag.`;
@@ -189,7 +192,7 @@ Keep the note to one or two short sentences: the main source of uncertainty, or 
 const SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["items", "note"],
+  required: ["items", "note", "meal_type"],
   properties: {
     items: {
       type: "array",
@@ -210,6 +213,7 @@ const SCHEMA = {
       },
     },
     note: { type: "string" },
+    meal_type: { type: "string", enum: ["Breakfast", "Lunch", "Dinner", "Snack"] },
   },
 };
 
@@ -241,8 +245,8 @@ async function analyze(hint = "") {
     const text = state.items.length ? state.items.map((i) => `${i.name} (${i.portion})`).join("; ") : state.text;
     const content = state.photo
       ? [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: state.photo } },
-         { type: "text", text: hint ? `Note from me: ${hint}` : "Estimate this meal." }]
-      : [{ type: "text", text: `What I ate: ${text}${hint ? `\n\nNote from me: ${hint}` : ""}` }];
+         { type: "text", text: `${whenLine()}\n\n${hint ? `Note from me: ${hint}` : "Estimate this meal."}` }]
+      : [{ type: "text", text: `${whenLine()}\n\nWhat I ate: ${text}${hint ? `\n\nNote from me: ${hint}` : ""}` }];
     const client = new Anthropic({ apiKey: getKey(), dangerouslyAllowBrowser: true });
     const response = await client.beta.messages.create({
       model: MODEL,
@@ -261,6 +265,8 @@ async function analyze(hint = "") {
 
     state.items = data.items;
     state.note = data.note;
+    // Claude picks the meal type from what was eaten; a type you tapped yourself always wins.
+    if (!state.typeLocked) state.mealType = data.meal_type || mealTypeFor(state.photoTime, totals(state.items).calories);
     if (!state.items.length) throw new Error(data.note || (state.photo ? "No food found in this photo." : "Couldn't find any food in that description."));
     showReview();
   } catch (err) {
@@ -312,10 +318,14 @@ $("testKeyBtn").onclick = async () => {
 };
 
 // ---------- Review ----------
+// Clock-only guess (used when Claude didn't choose): midnight to 5 am is a snack, not breakfast.
 function guessMealType(time) {
   const h = new Date(time).getHours();
-  return h < 11 ? "Breakfast" : h < 16 ? "Lunch" : h < 22 ? "Dinner" : "Snack";
+  return h < 5 ? "Snack" : h < 11 ? "Breakfast" : h < 16 ? "Lunch" : h < 22 ? "Dinner" : "Snack";
 }
+// Small amounts are snacks whatever the time.
+const mealTypeFor = (time, kcal) => (kcal && kcal < 200 ? "Snack" : guessMealType(time));
+const whenLine = () => `Eaten at ${new Date(state.photoTime || Date.now()).toLocaleString("en-GB", { weekday: "long", hour: "2-digit", minute: "2-digit" })} local time.`;
 
 function toLocalInput(t) {
   const d = new Date(t);
@@ -340,7 +350,7 @@ function selectMealType(type) {
     b.setAttribute("aria-checked", String(b.dataset.type === type));
   });
 }
-document.querySelectorAll("#mealTypeChips button").forEach((b) => { b.onclick = () => selectMealType(b.dataset.type); });
+document.querySelectorAll("#mealTypeChips button").forEach((b) => { b.onclick = () => { state.typeLocked = true; selectMealType(b.dataset.type); }; });
 $("mealTime").onchange = () => { const t = new Date($("mealTime").value).getTime(); if (t) state.photoTime = t; };
 
 function totals(items) {
@@ -528,7 +538,7 @@ export function editMeal(m) {
 
 function logAgain(m) {
   const now = Date.now();
-  Object.assign(state, { photo: null, thumb: m.thumb || null, text: m.text || "", items: copyItems(m.items), note: "", mealType: guessMealType(now), editId: null, base: null, photoTime: now });
+  Object.assign(state, { photo: null, thumb: m.thumb || null, text: m.text || "", items: copyItems(m.items), note: "", mealType: m.mealType === "Snack" ? "Snack" : mealTypeFor(now, m.calories), editId: null, base: null, photoTime: now });
   openMeal("again");
   showReview();
 }

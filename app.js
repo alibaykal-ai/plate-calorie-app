@@ -1,11 +1,11 @@
 // Calorie Counter: photo calorie counter (personal web app).
 // Talks to the Claude API straight from the phone, using the user's own key.
 import Anthropic from "./vendor/anthropic-sdk.js";
-import { addMeal, deleteMeal, putMeal, mealsForDay, allMeals } from "./store.js";
+import { addMeal, deleteMeal, putMeal, mealsForDay, allMeals, appDay, DAY_START_HOUR } from "./store.js";
 import "./history.js";
 import "./sync.js";
 
-export const APP_VERSION = "2.21";
+export const APP_VERSION = "2.22";
 const VERSION_DATE = "9 Dec 2026";
 const MODEL = "claude-opus-5-5";
 const KEY_STORAGE = "plate.apiKey";
@@ -663,7 +663,10 @@ function sendToHealth(m) {
   const name = localStorage.getItem(HEALTH_KEY);
   if (!name) return;
   // "date" is the meal's own time as local "YYYY-MM-DD HH:MM", so the shortcut can log past meals at the right time.
-  const date = toLocalInput(m.time).replace("T", " ");
+  // Before 4 am counts toward the day before, so Health gets it at 23:59 that day.
+  const t = new Date(m.time);
+  if (t.getHours() < DAY_START_HOUR) { t.setDate(t.getDate() - 1); t.setHours(23, 59, 0, 0); }
+  const date = toLocalInput(t.getTime()).replace("T", " ");
   const payload = JSON.stringify({ kcal: round(m.calories), protein: round(m.protein_g), carbs: round(m.carbs_g), fat: round(m.fat_g), meal: m.mealType || "Meal", date });
   location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(name)}&input=text&text=${encodeURIComponent(payload)}`;
 }
@@ -693,7 +696,7 @@ function renderUsage() {
 // ---------- Home (today) ----------
 async function renderHome() {
   $("keyCard").hidden = !!getKey();
-  const now = new Date();
+  const now = appDay(Date.now()); // until 4 am, "Today" is still yesterday
   $("calDow").textContent = now.toLocaleDateString([], { weekday: "short" }).toUpperCase();
   $("calDay").textContent = now.getDate();
   $("todayDate").setAttribute("aria-label", now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }));

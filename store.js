@@ -34,8 +34,12 @@ export function mealsBetween(from, to) {
   return tx("readonly", (s) => s.index("time").getAll(IDBKeyRange.bound(from.getTime(), to.getTime(), false, true)));
 }
 
+// Ali's day runs from 4 am to 4 am: a snack before bed at 1 am still counts toward the evening before.
+export const DAY_START_HOUR = 4;
+export const appDay = (t) => new Date(new Date(t).getTime() - DAY_START_HOUR * 3600e3);
+
 export function mealsForDay(day) {
-  const start = new Date(day); start.setHours(0, 0, 0, 0);
+  const start = appDay(day); start.setHours(DAY_START_HOUR, 0, 0, 0);
   const end = new Date(start); end.setDate(end.getDate() + 1);
   return mealsBetween(start, end);
 }

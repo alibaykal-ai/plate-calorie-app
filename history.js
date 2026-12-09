@@ -1,5 +1,5 @@
 // History tab: daily / weekly / monthly averages, trend chart, day list, target and backup.
-import { allMeals, deleteMeal, addMeal, putMeal } from "./store.js";
+import { allMeals, deleteMeal, addMeal, putMeal, appDay } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
 const TARGET_KEY = "plate.target";
@@ -76,8 +76,8 @@ const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); r
 function groupByDay(meals) {
   const days = new Map();
   for (const m of meals) {
-    const k = dayKey(m.time);
-    const d = days.get(k) || { key: k, date: startOfDay(m.time), calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, meals: [] };
+    const k = dayKey(appDay(m.time)); // before 4 am counts toward the day before
+    const d = days.get(k) || { key: k, date: startOfDay(appDay(m.time)), calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, meals: [] };
     d.calories += m.calories; d.protein_g += m.protein_g; d.carbs_g += m.carbs_g; d.fat_g += m.fat_g;
     d.meals.push(m);
     days.set(k, d);
@@ -140,7 +140,7 @@ function periodDays(days, today, offset) {
 export async function render() {
   const meals = await allMeals();
   const days = groupByDay(meals);
-  const today = startOfDay(new Date());
+  const today = startOfDay(appDay(Date.now()));
   const target = getTarget();
   const word = range === "week" ? "week" : range === "month" ? "30 days" : "year";
 
